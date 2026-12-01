@@ -36,6 +36,11 @@ Crc3d3ChineseFont.dll
 到 TMP 时人名已经替换完毕，表里的 `[HF]` 键就永远对不上。这类文本靠
 `Utility.ReplaceCharaName` 前置钩子兜住——它是这些入口的共同前置。
 
+钩子之外还有一层保险：译文目录会把**含且仅含一个 `[HF]` 的键当通配符**。
+精确匹配失败后，用键的「前缀 + 任意人名 + 后缀」去比对运行时字符串，
+命中就把捕获到的人名填回译文。这样无论人名是在哪一层被替换掉的都能翻——
+实测有的旁白在 `MessageDisplayClassicStyle.SetMessage` 链上才完成替换，前置钩子够不着。
+
 拦截点是 `GetText()` 的返回值；打字机那层只作兜底（任务、小游戏等不经过前者的入口）。
 
 **界面文本**：直接设到 `TextMeshProUGUI` / `UnityEngine.UI.Text` 上。这里要同时覆盖

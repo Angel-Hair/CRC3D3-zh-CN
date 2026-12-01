@@ -22,6 +22,25 @@ namespace Crc3d3.Zh.Core
 
         private readonly List<string> _files = new List<string>();
 
+        /// <summary>
+        /// 含一个角色名占位符的译文，按"键的最后 4 个字符"建索引。
+        ///
+        /// 游戏会把 `[HF]` 提前换成人名，之后才把文本交给 TMP，于是
+        /// `[HF]は挑むような…` 这样的键永远匹配不上 `心は挑むような…`。
+        /// 数量统计、恋爱场景旁白、选项都可能走这类路径，逐个找钩子不现实，
+        /// 直接把占位符当通配符匹配更省事。
+        /// </summary>
+        private readonly Dictionary<string, List<NameTemplate>> _templates =
+            new Dictionary<string, List<NameTemplate>>(StringComparer.Ordinal);
+
+        private sealed class NameTemplate
+        {
+            public string Prefix;
+            public string Suffix;
+            public string Translation;
+            public string Token;
+        }
+
         public int KeyCount { get { return _exact.Count; } }
         public int FileCount { get { return _files.Count; } }
         public int MalformedLines { get; private set; }
@@ -36,6 +55,7 @@ namespace Crc3d3.Zh.Core
             _exact.Clear();
             _normalized.Clear();
             _values.Clear();
+            _templates.Clear();
             _files.Clear();
             MalformedLines = 0;
             DuplicateConflicts = 0;
@@ -101,6 +121,7 @@ namespace Crc3d3.Zh.Core
 
                     _exact[src] = dst;
                     _values.Add(dst);
+                    AddNameTemplate(src, dst);
 
                     if (src.Length <= TextKey.MaxNormalizedKeyLength)
                     {
@@ -173,7 +194,87 @@ namespace Crc3d3.Zh.Core
                 }
             }
 
+            if (TryTranslateNameTemplate(source, out translated)) return true;
+
             return false;
+        }
+
+        /// <summary>含且仅含一个角色名占位符的键，建成通配符模板。</summary>
+        private void AddNameTemplate(string src, string dst)
+        {
+            int first = IndexOfToken(src, 0);
+            if (first < 0) return;
+            int tokenLen = TokenLength(src, first);
+            if (IndexOfToken(src, first + tokenLen) >= 0) return;   // 多个占位符，留给精确匹配
+
+            string token = src.Substring(first, tokenLen);
+            string prefix = src.Substring(0, first);
+            string suffix = src.Substring(first + tokenLen);
+            if (suffix.Length < 4) return;                          // 索引需要末 4 字符
+
+            var item = new NameTemplate
+            {
+                Prefix = prefix,
+                Suffix = suffix,
+                Translation = dst,
+                Token = token
+            };
+            string bucket = suffix.Substring(suffix.Length - 4);
+            List<NameTemplate> list;
+            if (!_templates.TryGetValue(bucket, out list))
+            {
+                list = new List<NameTemplate>();
+                _templates[bucket] = list;
+            }
+            list.Add(item);
+        }
+
+        private bool TryTranslateNameTemplate(string source, out string translated)
+        {
+            translated = source;
+            if (source.Length < 8 || _templates.Count == 0) return false;
+
+            List<NameTemplate> list;
+            if (!_templates.TryGetValue(source.Substring(source.Length - 4), out list)) return false;
+
+            for (int i = 0; i < list.Count; i++)
+            {
+                var t = list[i];
+                if (source.Length <= t.Prefix.Length + t.Suffix.Length) continue;
+                if (source.Length > t.Prefix.Length + t.Suffix.Length + 40) continue;   // 人名不会太长
+                if (!source.StartsWith(t.Prefix, StringComparison.Ordinal)) continue;
+                if (!source.EndsWith(t.Suffix, StringComparison.Ordinal)) continue;
+
+                string name = source.Substring(
+                    t.Prefix.Length, source.Length - t.Prefix.Length - t.Suffix.Length);
+                if (name.Length == 0) continue;
+
+                translated = t.Translation.Replace(t.Token, name);
+                return true;
+            }
+            return false;
+        }
+
+        private static int IndexOfToken(string s, int from)
+        {
+            for (int i = from; i + 3 < s.Length; i++)
+            {
+                if (s[i] != '[') continue;
+                if (s[i + 1] == 'H' && s[i + 2] == 'F')
+                {
+                    int j = i + 3;
+                    while (j < s.Length && s[j] >= '0' && s[j] <= '9') j++;
+                    if (j < s.Length && s[j] == ']') return i;
+                }
+            }
+            return -1;
+        }
+
+        private static int TokenLength(string s, int start)
+        {
+            int j = start + 3;
+            while (j < s.Length && s[j] >= '0' && s[j] <= '9') j++;
+            return j + 1 - start;
         }
 
         private static string RebuildWithPadding(string source, string hit)

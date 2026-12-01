@@ -155,6 +155,33 @@ internal static class Program
         // 长键（>24）不进归一化索引：全半角变体不应命中
         Check(!catalog.TryTranslate(new string('あ', 29) + "!", out translated), "long key not normalized");
 
+        // 角色名已替换：把 [HF] 当通配符匹配
+        string tplDir = TempDir();
+        Directory.CreateDirectory(tplDir);
+        File.WriteAllLines(Path.Combine(tplDir, "03-tagged.jsonl"), new[]
+        {
+            "{\"original\":\"[HF]は挑むような眼差しを向けていた。\",\"text\":\"[HF]投来挑战的目光。\"}",
+            "{\"original\":\"早朝の入り江で、[HF]は海を眺めていた。\",\"text\":\"清晨的海湾，[HF]望着大海。\"}",
+            "{\"original\":\"[HF]と[HF]の二人\",\"text\":\"[HF]与[HF]两人\"}",
+        }, new UTF8Encoding(false));
+
+        var tpl = new TranslationCatalog();
+        tpl.Load(tplDir, null);
+
+        Check(tpl.TryTranslate("心は挑むような眼差しを向けていた。", out translated), "name template hit (prefix slot)");
+        Eq("心投来挑战的目光。", translated, "name template value (prefix slot)");
+
+        Check(tpl.TryTranslate("早朝の入り江で、心は海を眺めていた。", out translated), "name template hit (suffix slot)");
+        Eq("清晨的海湾，心望着大海。", translated, "name template value (suffix slot)");
+
+        Check(!tpl.TryTranslate("全く別の文章です。", out translated), "name template miss");
+
+        // 含两个占位符的键不建模板，避免张冠李戴
+        Check(!tpl.TryTranslate("心と心の二人", out translated), "two-placeholder key not templated");
+
+        tpl.Clear();
+        Directory.Delete(tplDir, true);
+
         catalog.Clear();
         Eq("0", catalog.KeyCount.ToString(), "clear");
         Directory.Delete(dir, true);
