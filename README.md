@@ -40,13 +40,17 @@ BepInEx/
       └─ translations/zh-CN/*.jsonl
 ```
 
-包内的 `install.ps1` 会自动完成这一步，并顺手打开 BepInEx 的 `HideManagerGameObject`
-（**这个开关必须开**，否则界面只在标题画面是中文，原因见 `docs/architecture.md`）。
+**第三步：必要配置（必须）**
 
-**第三步：启动游戏**
+把 `BepInEx/config/BepInEx.cfg` 里的 `HideManagerGameObject` 改成 `true`
 
-首次运行会在 `BepInEx/config/` 生成配置，默认即可用。
-不想汉化剧情时，把 `crc3d3.zhtranslate.cfg` 的 `TranslateScriptDialogue` 改为 `false`。
+以下两种方式任选其一：
+
+- **自动**：在游戏根目录打开 PowerShell，运行 `.\install.ps1`
+  （它会检测游戏目录、设置该项、并复制插件与译文。右键"使用 PowerShell 运行"可能被执行策略拦截，建议在 PowerShell 窗口里执行）
+- **手动**：打开 `BepInEx/config/BepInEx.cfg`，找到 `[Chainloader]` 段下的
+  `HideManagerGameObject`，改为 `HideManagerGameObject = true`
+
 
 ## 确认是否生效
 
