@@ -2,6 +2,8 @@
 game/*
 !game/README.md
 *.zip
+# 待嵌字的界面贴图包（6.9 MB，单文件，已获准入库）
+!textures/ui-textures.zip
 
 # dist 里只提交"编译产物 + 安装脚本"（CI 无游戏文件，无法现场编译），
 # 译文与临时拷贝不入库

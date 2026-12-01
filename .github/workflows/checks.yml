@@ -40,7 +40,8 @@ jobs:
             echo "$bad"
             exit 1
           fi
-          big=$(git ls-files -z | xargs -0 -I{} sh -c 'test -f "{}" && s=$(wc -c < "{}") && [ "$s" -gt 5242880 ] && echo "{} ($s bytes)"' || true)
+          # textures/ 下允许放素材包（待嵌字的界面贴图），其它位置仍限制单文件 5MB
+          big=$(git ls-files -z | grep -zv '^textures/' | xargs -0 -I{} sh -c 'test -f "{}" && s=$(wc -c < "{}") && [ "$s" -gt 5242880 ] && echo "{} ($s bytes)"' || true)
           if [ -n "$big" ]; then
             echo "以下文件超过 5MB，请勿入库："
             echo "$big"
