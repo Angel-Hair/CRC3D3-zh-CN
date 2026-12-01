@@ -8,6 +8,7 @@
 |---|---|
 | 游戏 | CRC3D3（1.2.2） |
 | BepInEx | 5.4.23.2 起（更新的 5.4.x 均可） |
+| 本补丁 | 0.2.1 |
 
 ## 汉化覆盖范围
 
@@ -107,7 +108,7 @@ BepInEx/
 
 ```
 build\build.ps1 -GameDir "D:\games\crc3d3"
-build\build.ps1 -Pack          # 额外生成 crc3d3-zh-0.2.0.zip
+build\build.ps1 -Pack          # 额外生成 crc3d3-zh-0.2.1.zip
 ```
 
 产物在 `dist/`，可直接覆盖到游戏根目录测试。改了 `src/` 必须重新构建并提交 `dist/` 里的 DLL，

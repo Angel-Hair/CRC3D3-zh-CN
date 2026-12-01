@@ -73,6 +73,23 @@ def is_text_line(s):
     return True
 
 
+# 选项文案藏在标签属性里（@ChoicesSet text="..."），这类行以前被整行跳过，
+# 导致选项和一部分旁白永远进不了批次。实测本作有 9,614 处。
+TAG_TEXT = re.compile(r'\btext="((?:[^"]|"")*)"')
+
+
+def tag_text(line):
+    """从 `@ChoicesSet label="..." text="..."` 这类标签行里取出可译文本。"""
+    s = line.strip()
+    if s.startswith('@ChoicesSet'):
+        m = TAG_TEXT.search(s)
+        if m:
+            v = m.group(1).replace('""', '"').strip()
+            if v:
+                return v
+    return None
+
+
 def extract(arc, outdir=None, batch_size=800, only_missing=False, include_tagged=True,
             tagged_batch_size=400):
     outdir = outdir or os.path.join(BUILD_DIR, 'script')
@@ -92,6 +109,12 @@ def extract(arc, outdir=None, batch_size=800, only_missing=False, include_tagged
         lines = []
         for ln in txt.split('\n'):
             ln = ln.rstrip('\r')
+            t = tag_text(ln)
+            if t is not None:
+                total += 1
+                if classify(t) != 'junk' and not (classify(t) == 'moan' and is_trivial_moan(t)):
+                    lines.append(t)
+                continue
             if not is_text_line(ln):
                 continue
             s = ln.strip()

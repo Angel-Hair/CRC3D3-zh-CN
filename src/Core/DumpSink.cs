@@ -124,7 +124,16 @@ namespace Crc3d3.Zh.Core
                     var t = m.DeclaringType;
                     if (t == null) continue;
                     if (t.Assembly == own) continue;
-                    return t.FullName + "." + m.Name;
+
+                    // Harmony 补丁会在目标程序集里生成 DMD<...> 这类包装方法，
+                    // 取到它没有意义，继续往下一帧找真正的游戏调用方。
+                    string name = m.Name ?? string.Empty;
+                    if (name.StartsWith("DMD<", StringComparison.Ordinal)
+                        || name.StartsWith("Orig<", StringComparison.Ordinal)
+                        || name.Contains("<Original>"))
+                        continue;
+
+                    return t.FullName + "." + name;
                 }
             }
             catch

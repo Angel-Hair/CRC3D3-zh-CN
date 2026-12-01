@@ -16,6 +16,7 @@ namespace Crc3d3.Zh.Core
         public long AnimLines;
         public long Replacements;
         public long DepthSkips;
+        public long SubstLines;
 
         // 由 DumpSink 提供，统计里原样带上
         public int Dumped;
@@ -55,6 +56,7 @@ namespace Crc3d3.Zh.Core
                 Append(sb, "animHits", AnimLines.ToString(CultureInfo.InvariantCulture)).Append(',');
                 Append(sb, "replacements", Replacements.ToString(CultureInfo.InvariantCulture)).Append(',');
                 Append(sb, "depthSkips", DepthSkips.ToString(CultureInfo.InvariantCulture)).Append(',');
+                Append(sb, "substLines", SubstLines.ToString(CultureInfo.InvariantCulture)).Append(',');
                 Append(sb, "dumped", Dumped.ToString(CultureInfo.InvariantCulture)).Append(',');
                 Append(sb, "suppressed", Suppressed.ToString(CultureInfo.InvariantCulture));
                 sb.Append('}');

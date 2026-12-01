@@ -78,6 +78,7 @@ namespace Crc3d3.Zh.Plugin
             Logger.LogInfo("TMP hooks installed: " + patched);
 
             DriverHooks.Install(_harmony, Logger);
+            UtilityHooks.Install(_harmony, Logger);
 
             HookInstaller.EnsureKagInstaller();
             HookInstaller.TryInstallKag();
