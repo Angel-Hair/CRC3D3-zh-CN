@@ -1,0 +1,194 @@
+{"original": "」に", "text": "」中"}
+{"original": "なら", "text": "的话"}
+{"original": "一般", "text": "一般"}
+{"original": "合成", "text": "合成"}
+{"original": "射撃", "text": "射击"}
+{"original": "普通", "text": "普通"}
+{"original": "有る", "text": "有"}
+{"original": "無い", "text": "无"}
+{"original": "表示", "text": "显示"}
+{"original": "購入", "text": "购买"}
+{"original": "青年", "text": "青年"}
+{"original": "髪色", "text": "发色"}
+{"original": "*受付_", "text": "*前台_"}
+{"original": "《改行》", "text": "《换行》"}
+{"original": "アダルト", "text": "成人"}
+{"original": "テスト0", "text": "测试0"}
+{"original": "テスト1", "text": "测试1"}
+{"original": "テスト2", "text": "测试2"}
+{"original": "テスト3", "text": "测试3"}
+{"original": "テスト4", "text": "测试4"}
+{"original": " 閉じたよ", "text": "已关闭哦"}
+{"original": "*ダーツ終了", "text": "*飞镖结束"}
+{"original": "*ダーツ開始", "text": "*飞镖开始"}
+{"original": "ボタン001", "text": "按钮001"}
+{"original": "ボタン002", "text": "按钮002"}
+{"original": "ボタン003", "text": "按钮003"}
+{"original": " 開く直前だよ", "text": "即将打开哦"}
+{"original": "*ゲット後待機", "text": "*获得后待机"}
+{"original": "*受付_閉じる", "text": "*前台_关闭"}
+{"original": "特定のイベント", "text": "特定事件"}
+{"original": "項目選択_初回", "text": "项目选择_首次"}
+{"original": "\\\n性格置換として", "text": "\n作为性格替换"}
+{"original": "*オープン後待機", "text": "*开启后待机"}
+{"original": "タブボタン001", "text": "标签按钮001"}
+{"original": "タブボタン002", "text": "标签按钮002"}
+{"original": "タブボタン003", "text": "标签按钮003"}
+{"original": "タブボタン004", "text": "标签按钮004"}
+{"original": "タブボタン005", "text": "标签按钮005"}
+{"original": "悪戯尻撫でボイス", "text": "恶作剧摸臀语音"}
+{"original": " 理由=時間切れ（", "text": "理由=时间到（"}
+{"original": "*ガチャガチャ終了", "text": "*扭蛋结束"}
+{"original": "*ショップUI開く", "text": "*商店UI打开"}
+{"original": "*受付_クラブ選択", "text": "*前台_俱乐部选择"}
+{"original": " 理由=通信の例外 ", "text": "理由=通信异常"}
+{"original": "' を解決できません", "text": "' 无法解析"}
+{"original": "*クレーンゲーム終了", "text": "*抓娃娃机结束"}
+{"original": "*ショップUI閉じる", "text": "*商店UI关闭"}
+{"original": "SNSセットアップ[", "text": "SNS设置["}
+{"original": "の抽選に落選しました", "text": "的抽选中落选了"}
+{"original": " 理由=想定外の例外 ", "text": "理由=意料之外的异常"}
+{"original": "*混合メイド悪戯尻撫で", "text": "*混合女仆恶作剧摸臀"}
+{"original": "の読み込みに失敗しました", "text": "读取失败"}
+{"original": "フィールドイベント{0}", "text": "场景事件{0}"}
+{"original": "*シューティングレンジ終了", "text": "*射击场结束"}
+{"original": "*シューティングレンジ開始", "text": "*射击场开始"}
+{"original": "*高レア獲得時会話_主人公", "text": "*高稀有度获得时会话_主角"}
+{"original": "*低中レア獲得時会話_主人公", "text": "*低中稀有度获得时会话_主角"}
+{"original": "*高レア獲得時会話_ヒロイン", "text": "*高稀有度获得时会话_女主角"}
+{"original": "Playerが見つかりません", "text": "找不到Player"}
+{"original": "は今日既にSNS投稿済みです", "text": "今天已经发过SNS了"}
+{"original": "*低中レア獲得時会話_ヒロイン", "text": "*低中稀有度获得时会话_女主角"}
+{"original": "のGetMenuに失敗しました", "text": "的GetMenu失败"}
+{"original": "@StaffRoll のBGM「", "text": "@StaffRoll 的BGM「"}
+{"original": "から対象を見つけられませんでした", "text": "中找不到目标"}
+{"original": "手繋ぎ状態が復元されていません。", "text": "牵手状态未恢复。"}
+{"original": "*クレーンゲーム終了_ヒロインあり", "text": "*抓娃娃机结束_有女主角"}
+{"original": "snsManagerがnullです", "text": "snsManager为null"}
+{"original": "のSerializeに失敗しました", "text": "的Serialize失败"}
+{"original": "点数{0}のパネルが見つかりません", "text": "找不到点数{0}的面板"}
+{"original": " 理由=取得を開始できませんでした（", "text": "理由=无法开始获取（"}
+{"original": "A枠に投稿を配置 PostGuid=", "text": "在A框配置投稿 PostGuid="}
+{"original": "animeの設定引数の数が不正です。", "text": "anime的设置参数数量不正确。"}
+{"original": "メッセージwindowの表示設定を[", "text": "消息window的显示设置为["}
+{"original": "@SnsReply: 投稿がありません", "text": "@SnsReply: 没有投稿"}
+{"original": "ADVテキストカラー:<color=#", "text": "ADV文本颜色:<color=#"}
+{"original": "が指定されましたが、該当スロット番号[", "text": "已被指定，但对应的槽位编号["}
+{"original": "は既にSNS投稿がスケジュール済みです", "text": "已经安排好SNS投稿了"}
+{"original": " の PlayInfo が見つかりません", "text": "的 PlayInfo 未找到"}
+{"original": " 理由=サーバーが成功以外を返しました ", "text": "理由=服务器返回了非成功状态"}
+{"original": "*シューティングレンジ終了_ヒロインあり", "text": "*射击场结束_有女主角"}
+{"original": "BoneMorpのタイプ指定が不正です[", "text": "BoneMorp的类型指定不正确["}
+{"original": "SceneDanceSelect/曲名/", "text": "SceneDanceSelect/曲名/"}
+{"original": "lengthの設定引数の数が不正です。 ", "text": "length的设置参数数量不正确。"}
+{"original": "param2の設定引数の数が不正です。 ", "text": "param2的设置参数数量不正确。"}
+{"original": "服の胸の影:linkcolor=main", "text": "衣服胸部阴影:linkcolor=main"}
+{"original": "' が見つかりません。復元をスキップします", "text": "' 未找到。跳过恢复"}
+{"original": "BoneMorpの設定引数の数が不正です。", "text": "BoneMorp的设置参数数量不正确。"}
+{"original": "は連れ出し中のため投稿をキャンセルしました", "text": "因为正在带出中，已取消投稿"}
+{"original": " にオブジェクト以外が来ました。 path=", "text": "出现了非对象数据。 path="}
+{"original": "アイテム条件が不正です。「が」が必要です。\\\n", "text": "道具条件不正确。需要「是」。\n"}
+{"original": "menuグループ処理エラー\\\nグループリーダー[", "text": "menu组处理错误\n组长["}
+{"original": "アイテム条件が不正です。「なら」が必要です。\\\n", "text": "道具条件不正确。需要「的话」。\n"}
+{"original": " にGraphicがないため暗幕として扱えません", "text": "没有Graphic，无法作为黑幕处理"}
+{"original": "DressPanel: プリセット読み込み失敗 ", "text": "DressPanel: 预设读取失败"}
+{"original": "のMessageDisplayの設定に失敗しました", "text": "的MessageDisplay设置失败"}
+{"original": "@TagARMessageCallで指定されたId[", "text": "@TagARMessageCall指定的Id["}
+{"original": "CurrentPlayerStatus がありません", "text": "没有 CurrentPlayerStatus"}
+{"original": "先にInitialization()を行ってください", "text": "请先执行Initialization()"}
+{"original": "@StaffRoll のPrefabを読み込めません。", "text": "无法读取 @StaffRoll 的Prefab。"}
+{"original": "@OpenMessageAppで指定されたtarget=", "text": "@OpenMessageApp指定的target="}
+{"original": "@SnsReply: snsManagerがnullです", "text": "@SnsReply: snsManager为null"}
+{"original": "DressPanel: プリセット適用前の読み込み失敗 ", "text": "DressPanel: 预设应用前的读取失败"}
+{"original": " @MAppTalkにあるthumbnailtarget[", "text": "@MAppTalk中的thumbnailtarget["}
+{"original": "GameMainが存在しないためタイトルへ遷移できません。", "text": "GameMain不存在，无法跳转到标题画面。"}
+{"original": "日常行動への復帰用ボディの読み込みに失敗しました。maid=", "text": "读取用于恢复日常行动的身体失败。maid="}
+{"original": "通常配置への復帰に必要なキャスト情報がありません。maid=", "text": "恢复通常配置所需的女侍信息不存在。maid="}
+{"original": "TryonList 参照先が存在しないIDを除外しました : ", "text": "TryonList 已排除参考目标不存在的ID :"}
+{"original": "日常行動へ復帰できるキャラクター状態ではありません。maid=", "text": "当前角色状态无法恢复日常行动。maid="}
+{"original": " のカートの URL を作れなかった（未ログインかパックが無い）", "text": "的购物车 URL 无法生成（未登录或没有套餐）"}
+{"original": "仕事への復帰に必要な勤務記録または持ち場がありません。maid=", "text": "恢复工作所需的出勤记录或岗位不存在。maid="}
+{"original": "ProcScriptBin 例外 : ヘッダーファイルが不正です。", "text": "ProcScriptBin 异常 : 头文件不正确。"}
+{"original": " 理由=アクセストークンがありません（未ログインかログインが切れた）", "text": "理由=没有访问令牌（未登录或登录已失效）"}
+{"original": "CircleMenu: コンフィグを開ける状態ではないため開きません", "text": "CircleMenu: 当前状态无法打开配置，因此不打开"}
+{"original": "SNSの一時写真が見つからないため、画像なしで保存します。path=", "text": "找不到SNS的临时照片，因此保存时不含图片。path="}
+{"original": "PortraitCaptureHandler: 復元先のプリセット '", "text": "PortraitCaptureHandler: 恢复目标的预设 '"}
+{"original": "TryonList Error: 構成データが空です。 length=", "text": "TryonList Error: 构成数据为空。 length="}
+{"original": "CircleMenu: 必要な参照が設定されていないため初期化できません", "text": "CircleMenu: 未设置必要的引用，无法初始化"}
+{"original": "menuグループ処理エラー\\\nグループリーダーとして指定されているMPN[", "text": "menu组处理错误\n被指定为组长的MPN["}
+{"original": "仕事への復帰用セットアップは同期実行で完了する必要があります。maid=", "text": "恢复工作用的设置必须在同步执行中完成。maid="}
+{"original": " は未だありませんのでスキップします。男ブランチの方にあるかもしれません。", "text": "尚未存在，因此跳过。可能在男性分支那边。"}
+{"original": "保存日時が不正です。ファイル: {0}\\\nsaveTimeTicks={1}", "text": "保存时间不正确。文件: {0}\nsaveTimeTicks={1}"}
+{"original": "クオリティ設定に無効な値が入っている。\\\nQualityValue : {0}", "text": "品质设置中包含了无效值。\nQualityValue : {0}"}
+{"original": "AddBoneMorph is SlotID.wear and 裾 only.", "text": "AddBoneMorph is SlotID.wear and 裾 only."}
+{"original": "ConfigManager: {0}の参照が未設定のためコンフィグを開けません", "text": "ConfigManager: 未设置 {0} 的引用，无法打开配置"}
+{"original": "このメニューには#define定義がありますが実行時の指定がありませんでした。", "text": "此菜单中存在#define定义，但运行时没有指定。"}
+{"original": "ショップアクセスポイントにBGDataSerializerが設定されていません。", "text": "商店接入点未设置BGDataSerializer。"}
+{"original": "PlayerMoveControllerまたはMainCameraが存在しません。", "text": "PlayerMoveController或MainCamera不存在。"}
+{"original": "RomanceSexPersonalityDatabase が読み込まれていません", "text": "RomanceSexPersonalityDatabase 未被加载"}
+{"original": "SNSCityPostManager::TryCityPost 抽選に落選しました", "text": "SNSCityPostManager::TryCityPost 抽选落选了"}
+{"original": "@StaffRoll の「スライド画像」A{0} の画像「{1}」を読み込めません。", "text": "无法读取 @StaffRoll 的「幻灯片图片」A{0} 的图片「{1}」。"}
+{"original": "ConfigManager: {0}の要素追加場所が未設定のため要素を追加できません", "text": "ConfigManager: 未设置 {0} 的元素添加位置，无法添加元素"}
+{"original": "SNSCityPostManager::TryCityPost 投稿の作成に失敗しました", "text": "SNSCityPostManager::TryCityPost 投稿创建失败"}
+{"original": "::OnStartEditButtonClick Error.エディット対象がnullです", "text": "::OnStartEditButtonClick Error.编辑对象为null"}
+{"original": "PlayFlowPanelController: rootCircle が null です", "text": "PlayFlowPanelController: rootCircle 为 null"}
+{"original": "PanelOpenControl: CanvasGroup が未設定のため即時開閉します (", "text": "PanelOpenControl: 未设置 CanvasGroup，因此立即开闭 ("}
+{"original": "PlayFlowPanelController: circleFactory が null です", "text": "PlayFlowPanelController: circleFactory 为 null"}
+{"original": "SNSCityPostManager::TryCityPost シティ投稿[{0}]を作成します", "text": "SNSCityPostManager::TryCityPost 创建城市投稿[{0}]"}
+{"original": "ConfigManager: フェード対象のCanvasGroupがないためコンフィグを開けません", "text": "ConfigManager: 没有淡入淡出目标的CanvasGroup，无法打开配置"}
+{"original": "PlayFlowPanelController: playController が null です", "text": "PlayFlowPanelController: playController 为 null"}
+{"original": "SNSCityPostManager::TryCityPost シティ投稿完了 PostNo={0}", "text": "SNSCityPostManager::TryCityPost 城市投稿完成 PostNo={0}"}
+{"original": "ConfigManager: カテゴリ数({0})分の参照が設定されていないためコンフィグを開けません", "text": "ConfigManager: 未设置与类别数({0})相符的引用，无法打开配置"}
+{"original": "GraphicRegistry の内部構造を取得できなかったため、Canvas を定期検索で収集します", "text": "无法获取 GraphicRegistry 的内部结构，因此通过定期搜索收集 Canvas"}
+{"original": "SNSCityPostManager::TryCityPost 今日は既にシティ投稿済みのためスキップ", "text": "SNSCityPostManager::TryCityPost 今天已发布过城市投稿，因此跳过"}
+{"original": "SNSCityPostManager::CreateNpcPost NPC投稿完了 PostNo={0}", "text": "SNSCityPostManager::CreateNpcPost NPC投稿完成 PostNo={0}"}
+{"original": "SNSManager::ExecuteSetupScript Error. postDefがnullです", "text": "SNSManager::ExecuteSetupScript Error. postDef为null"}
+{"original": "SNSTrendManager::{0} 確率判定に落選 確率={1:P1} PostDefId={2}", "text": "SNSTrendManager::{0} 概率判定未通过 概率={1:P1} PostDefId={2}"}
+{"original": "CreateOldVersionMenuDefaultSettings Error. MPN名が不正-> ", "text": "CreateOldVersionMenuDefaultSettings Error. MPN名不正确->"}
+{"original": "SNSCityPostManager::CreateNpcPost Error. 投稿の作成に失敗しました", "text": "SNSCityPostManager::CreateNpcPost Error. 投稿创建失败"}
+{"original": "SNSTrendManager::{0} トレンド化成功! 確率={1:P1} PostDefId={2}", "text": "SNSTrendManager::{0} 成为热门成功! 概率={1:P1} PostDefId={2}"}
+{"original": "CommandPlayPanelControlBase: PanelOpenControl が未設定です (", "text": "CommandPlayPanelControlBase: 未设置 PanelOpenControl ("}
+{"original": "SNSPhotoStorage::SaveToScheduled Error. textureがnullです", "text": "SNSPhotoStorage::SaveToScheduled Error. texture为null"}
+{"original": "SNSCityPostManager::TryCityPost PlayerStatusがnullのためスキップ", "text": "SNSCityPostManager::TryCityPost 因为PlayerStatus为null，跳过"}
+{"original": "胸の影のアルファ指定が不正です。合成先がAlphaである時は、AlphaDstAlphaを指定して下さい。-> ", "text": "胸部阴影的Alpha指定不正确。合成目标为Alpha时，请指定AlphaDstAlpha。->"}
+{"original": "@tutorial: チュートリアルを開始できなかったためスキップします。ID・画像・表示状態を確認してください。", "text": "@tutorial: 无法开始教程，因此跳过。请确认ID、图片、显示状态。"}
+{"original": "SNSPhotoStorage::RegisterPhoto 投稿定義が見つかりません。postDefId={0}", "text": "SNSPhotoStorage::RegisterPhoto 找不到投稿定义。postDefId={0}"}
+{"original": "GameMain.ThumCameraからScreenshotCamera Componentを取得できませんでした", "text": "无法从 GameMain.ThumCamera 获取 ScreenshotCamera Component"}
+{"original": "SNSCityPostManager::TryCityPost 時間帯[{0}]に該当するシティ投稿候補がありません", "text": "SNSCityPostManager::TryCityPost 没有符合时间段[{0}]的城市投稿候选"}
+{"original": "SNSManager::ExecuteSetupScript 一時KAGを確保できません。postDefId={0}", "text": "SNSManager::ExecuteSetupScript 无法确保临时KAG。postDefId={0}"}
+{"original": "SNSManager::ExecuteSetupScript 開始に失敗しました。postDefId={0}\\\n{1}", "text": "SNSManager::ExecuteSetupScript 启动失败。postDefId={0}\n{1}"}
+{"original": "SNSManager::ExecuteSetupScript 完了待ちが30秒を超えました。postDefId={0}", "text": "SNSManager::ExecuteSetupScript 等待完成超过30秒。postDefId={0}"}
+{"original": "SNSPhotoStorage::WritePendingPhotos Error. shortGuidがnullです", "text": "SNSPhotoStorage::WritePendingPhotos Error. shortGuid为null"}
+{"original": "SNSAutoPostManager::ExecuteScheduledPost Error. 投稿の作成に失敗しました", "text": "SNSAutoPostManager::ExecuteScheduledPost Error. 投稿创建失败"}
+{"original": "SNSManager::CreatePost Error. PlayerStatusまたはpostListがnullです", "text": "SNSManager::CreatePost Error. PlayerStatus或postList为null"}
+{"original": "SNSManager::ExecuteSetupScript 完了判定に失敗しました。postDefId={0}\\\n{1}", "text": "SNSManager::ExecuteSetupScript 完成判定失败。postDefId={0}\n{1}"}
+{"original": "SNSPhotoStorage::SaveToScheduled Error. maidShortGuidがnullです", "text": "SNSPhotoStorage::SaveToScheduled Error. maidShortGuid为null"}
+{"original": "SNSCityPostManager::CreateNpcPost NPC投稿[{0}]を作成します（owner={1}）", "text": "SNSCityPostManager::CreateNpcPost 创建NPC投稿[{0}]（owner={1}）"}
+{"original": "SNSAutoPostManager::ExecutePostImmediately Error. 投稿の作成に失敗しました", "text": "SNSAutoPostManager::ExecutePostImmediately Error. 投稿创建失败"}
+{"original": "SNSCityPostManager::CreateNpcPost Error. postDefId[{0}]が見つかりません", "text": "SNSCityPostManager::CreateNpcPost Error. 找不到postDefId[{0}]"}
+{"original": "UIテーマ設定が見つからないため、UIの色変更は無効です: Resources/UITheme/UIThemeSettings", "text": "找不到UI主题设置，因此UI的颜色更改无效: Resources/UITheme/UIThemeSettings"}
+{"original": "@RestoreWorldState: bgm には true または false を指定してください。BGM再生を省略します。", "text": "@RestoreWorldState: bgm 请指定 true 或 false。将省略BGM播放。"}
+{"original": "SNSAutoPostManager::SchedulePost {0}のSNS投稿を{1}:{2:D2}にスケジュールしました", "text": "SNSAutoPostManager::SchedulePost 已将 {0} 的SNS投稿安排到 {1}:{2:D2}"}
+{"original": "SNSAutoPostManager::ExecutePostImmediately {0}がSNS投稿[{1}]を即時実行します", "text": "SNSAutoPostManager::ExecutePostImmediately {0} 将立即执行SNS投稿[{1}]"}
+{"original": "SNSAutoPostManager::TrySaveScreenshot 撮影・保存に失敗しました。画像なしで続行します。\\\n{0}", "text": "SNSAutoPostManager::TrySaveScreenshot 拍摄・保存失败。将不带图片继续。\n{0}"}
+{"original": "SNSAutoPostManager::TryScheduleAndPreparePost {0}がSNS投稿[{1}]を準備します", "text": "SNSAutoPostManager::TryScheduleAndPreparePost {0} 准备SNS投稿[{1}]"}
+{"original": "CircleMenu: BGにButtonEventControllerがないため、BG上の右クリック・左クリック操作が無効になります", "text": "CircleMenu: BG上没有ButtonEventController，BG上的右键・左键操作将失效"}
+{"original": "SNSAutoPostManager::TrySaveScreenshot 撮影・保存に失敗しました。画像なしで続行します。maid=", "text": "SNSAutoPostManager::TrySaveScreenshot 拍摄・保存失败。将不带图片继续。maid="}
+{"original": "PhotographConfirmationManager::ScreenShot Error. スクリーンショットの撮影に失敗しました", "text": "PhotographConfirmationManager::ScreenShot Error. 截图拍摄失败"}
+{"original": "SNSAutoPostManager::AttachScheduledPhoto 画像登録に失敗しました。画像なしの投稿を残します。\\\n{0}", "text": "SNSAutoPostManager::AttachScheduledPhoto 图片注册失败。将保留不含图片的投稿。\n{0}"}
+{"original": "SNSAutoPostManager::ExecuteScheduledPost {0}のスケジュールされたSNS投稿[{1}]を実行します", "text": "SNSAutoPostManager::ExecuteScheduledPost 执行 {0} 已安排的SNS投稿[{1}]"}
+{"original": "MessageManager::ApplySystemMessageDisplay\\\nシステム設定のメッセージディスプレイへの切り替えに失敗しました", "text": "MessageManager::ApplySystemMessageDisplay\n切换到系统设置的消息显示失败"}
+{"original": "PhotographConfirmationManager::ScreenShot Error. ScreenshotCameraが見つかりません", "text": "PhotographConfirmationManager::ScreenShot Error. 找不到ScreenshotCamera"}
+{"original": "SNSTrendManagerが存在しないためSNSトレンドデータを復元できません。path=gameplay/game/sns_trend.dat", "text": "SNSTrendManager不存在，无法恢复SNS热门数据。path=gameplay/game/sns_trend.dat"}
+{"original": "SNSAutoPostManager::AttachScheduledPhoto 画像登録に失敗しました。画像なしの投稿を残します。postDefId={0}", "text": "SNSAutoPostManager::AttachScheduledPhoto 图片注册失败。将保留不含图片的投稿。postDefId={0}"}
+{"original": "SNSTrendManager::TryMakeGeneralPostTrending 現在の時間帯にシティ投稿がないためスキップ PostDefId={0}", "text": "SNSTrendManager::TryMakeGeneralPostTrending 当前时间段没有城市投稿，因此跳过 PostDefId={0}"}
+{"original": "SNSManager::ExecuteSetupScript Warning. setupScriptFileNameが設定されていません。postDefId=", "text": "SNSManager::ExecuteSetupScript Warning. 未设置setupScriptFileName。postDefId="}
+{"original": "アイテムパラメータ 命令の引数が不正です。SlotNameを明示的に指定しする必要があります。アイテムパラメータ <スロット名> <変数名> <値> の順です。", "text": "道具参数 指令的参数不正确。必须明确指定SlotName。道具参数 <槽位名> <变量名> <值> 的顺序。"}
+{"original": "SNSAutoPostManager::PrepareScreenshot 撮影対象がアクティブ化されていません。画像なしで続行します。postDefId={0}", "text": "SNSAutoPostManager::PrepareScreenshot 拍摄对象尚未激活。将不带图片继续。postDefId={0}"}
+{"original": "SNSCityPostManager::CreateNpcPost Error. postDefId[{0}]のカテゴリーがNpcPostではありません（{1}）", "text": "SNSCityPostManager::CreateNpcPost Error. postDefId[{0}]的类别不是NpcPost（{1}）"}
+{"original": "PhotographConfirmationManager::ScreenShot Warning. スクリーンショットをすでに撮影中のため、新しい撮影を開始できません", "text": "PhotographConfirmationManager::ScreenShot Warning. 已经在拍摄截图中，无法开始新的拍摄"}
+{"original": "SNSAutoPostManager::PrepareScreenshot 身体をロードできません。画像なしで続行し、連れ出しの一時停止を維持します。postDefId={0}", "text": "SNSAutoPostManager::PrepareScreenshot 无法加载身体。将不带图片继续，并保持带出暂停状态。postDefId={0}"}
+{"original": "SNSAutoPostManager::SchedulePost Error. PostDef[{0}]に時間帯[{1}]の投稿時刻が設定されていません。投稿をキャンセルします", "text": "SNSAutoPostManager::SchedulePost Error. PostDef[{0}]未设置时间段[{1}]的投稿时间。取消投稿"}
+{"original": "SNSTrendManager::TryMakeGeneralPostTrending シティ投稿[{0}]が前提条件リストに含まれていないためスキップ PostDefId={1}", "text": "SNSTrendManager::TryMakeGeneralPostTrending 城市投稿[{0}]未包含在前提条件列表中，因此跳过 PostDefId={1}"}
+{"original": "SNSAutoPostManager::ExecuteScheduledPost 完了. hasSnsPostedToday={0}, scheduledSnsPost={1}(null)", "text": "SNSAutoPostManager::ExecuteScheduledPost 完成. hasSnsPostedToday={0}, scheduledSnsPost={1}(null)"}
+{"original": "SNSAutoPostManager::ExecutePostImmediately Error. PostDef[{0}]に時間帯[{1}]の投稿時刻が設定されていません。投稿をキャンセルします", "text": "SNSAutoPostManager::ExecutePostImmediately Error. PostDef[{0}]未设置时间段[{1}]的投稿时间。取消投稿"}

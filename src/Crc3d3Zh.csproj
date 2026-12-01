@@ -1,0 +1,66 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <AssemblyName>Crc3d3ChineseFont</AssemblyName>
+    <RootNamespace>Crc3d3.ChineseFont</RootNamespace>
+    <LangVersion>7.3</LangVersion>
+    <Nullable>disable</Nullable>
+    <Version>0.2.0</Version>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <DebugType>none</DebugType>
+    <Deterministic>true</Deterministic>
+    <ContinuousIntegrationBuild>true</ContinuousIntegrationBuild>
+    <NoWarn>CS0618;CS0169;CS0649</NoWarn>
+  </PropertyGroup>
+
+  <!--
+    游戏目录：默认 <repo>\game，可用 -p:GameDir=D:\path\to\game 覆盖。
+    游戏文件不入库（见 .gitignore）。首次构建前请确认：
+      <GameDir>\CRC 3D 3.exe
+      <GameDir>\CRC 3D 3_Data\Managed\Unity.TextMeshPro.dll
+      <GameDir>\BepInEx\core\BepInEx.dll        （未装 BepInEx 时仅能编译，产物需自行放入游戏）
+  -->
+  <PropertyGroup>
+    <RepoRoot Condition="'$(RepoRoot)' == ''">$(MSBuildThisFileDirectory)..</RepoRoot>
+    <GameDir Condition="'$(GameDir)' == ''">$(RepoRoot)\game</GameDir>
+    <BepInExDir Condition="'$(BepInExDir)' == ''">$(GameDir)\BepInEx</BepInExDir>
+    <ManagedDir>$(GameDir)\CRC 3D 3_Data\Managed</ManagedDir>
+  </PropertyGroup>
+
+  <Target Name="CheckGameDir" BeforeTargets="ResolveAssemblyReferences">
+    <Error Condition="!Exists('$(ManagedDir)\Unity.TextMeshPro.dll')"
+           Text="找不到游戏程序集：$(ManagedDir)\Unity.TextMeshPro.dll。请把游戏放到 $(GameDir)，或用 -p:GameDir=... 指定。" />
+    <Error Condition="!Exists('$(BepInExDir)\core\BepInEx.dll')"
+           Text="找不到 BepInEx：$(BepInExDir)\core\BepInEx.dll。请先在游戏目录安装 BepInEx 5。" />
+  </Target>
+
+  <ItemGroup>
+    <Reference Include="BepInEx"><HintPath>$(BepInExDir)\core\BepInEx.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="0Harmony"><HintPath>$(BepInExDir)\core\0Harmony.dll</HintPath><Private>false</Private></Reference>
+
+    <Reference Include="UnityEngine"><HintPath>$(ManagedDir)\UnityEngine.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.CoreModule"><HintPath>$(ManagedDir)\UnityEngine.CoreModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.TextRenderingModule"><HintPath>$(ManagedDir)\UnityEngine.TextRenderingModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.TextCoreFontEngineModule"><HintPath>$(ManagedDir)\UnityEngine.TextCoreFontEngineModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.UIModule"><HintPath>$(ManagedDir)\UnityEngine.UIModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.UI"><HintPath>$(ManagedDir)\UnityEngine.UI.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Unity.TextMeshPro"><HintPath>$(ManagedDir)\Unity.TextMeshPro.dll</HintPath><Private>false</Private></Reference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="crc3d3.charset.txt"><CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory></None>
+  </ItemGroup>
+
+  <!-- 产物摊到 repo\dist\BepInEx\plugins\Crc3d3ChineseFont\，打包直接用它 -->
+  <Target Name="CopyToDist" AfterTargets="Build">
+    <ItemGroup>
+      <OutFiles Include="$(TargetDir)$(AssemblyName).dll" />
+      <OutFiles Include="$(MSBuildThisFileDirectory)crc3d3.charset.txt" />
+    </ItemGroup>
+    <Copy SourceFiles="@(OutFiles)"
+          DestinationFolder="$(RepoRoot)\dist\BepInEx\plugins\Crc3d3ChineseFont"
+          SkipUnchangedFiles="true" />
+  </Target>
+
+</Project>

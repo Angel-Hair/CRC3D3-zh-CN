@@ -1,0 +1,75 @@
+using System;
+using System.Globalization;
+using System.IO;
+using System.Text;
+
+namespace Crc3d3.Zh.Core
+{
+    /// <summary>运行期计数与 dump/stats.json。排障时比几万行 dump 有用。</summary>
+    internal sealed class Diagnostics
+    {
+        private readonly DateTime _startedUtc = DateTime.UtcNow;
+
+        public long Lookups;
+        public long UiHits;
+        public long KagLines;
+        public long AnimLines;
+        public long Replacements;
+        public long DepthSkips;
+
+        // 由 DumpSink 提供，统计里原样带上
+        public int Dumped;
+        public int Suppressed;
+
+        public string Summary(TranslationCatalog catalog)
+        {
+            return string.Format(CultureInfo.InvariantCulture,
+                "catalog {0} keys / {1} files / {2} malformed / {3} dup-conflict / {4} norm-collision in {5} ms; " +
+                "lookups {6}, ui-hits {7}, kag-lines {8}, anim-lines {9}, dumped {10}, suppressed {11}, depth-skips {12}",
+                catalog.KeyCount, catalog.FileCount, catalog.MalformedLines,
+                catalog.DuplicateConflicts, catalog.NormalizedCollisions, catalog.LoadMilliseconds,
+                Lookups, UiHits, KagLines, AnimLines, Dumped, Suppressed, DepthSkips);
+        }
+
+        public void WriteJson(string pluginDir, TranslationCatalog catalog, string version, bool enabled)
+        {
+            try
+            {
+                if (string.IsNullOrEmpty(pluginDir)) return;
+                string dir = Path.Combine(pluginDir, "dump");
+                Directory.CreateDirectory(dir);
+                var sb = new StringBuilder();
+                sb.Append('{');
+                Append(sb, "version", version).Append(',');
+                Append(sb, "enabled", enabled ? "true" : "false").Append(',');
+                Append(sb, "startedUtc", _startedUtc.ToString("o", CultureInfo.InvariantCulture)).Append(',');
+                Append(sb, "elapsedSec", ((long)(DateTime.UtcNow - _startedUtc).TotalSeconds).ToString(CultureInfo.InvariantCulture)).Append(',');
+                Append(sb, "catalogKeys", catalog.KeyCount.ToString(CultureInfo.InvariantCulture)).Append(',');
+                Append(sb, "catalogFiles", catalog.FileCount.ToString(CultureInfo.InvariantCulture)).Append(',');
+                Append(sb, "malformed", catalog.MalformedLines.ToString(CultureInfo.InvariantCulture)).Append(',');
+                Append(sb, "duplicateConflicts", catalog.DuplicateConflicts.ToString(CultureInfo.InvariantCulture)).Append(',');
+                Append(sb, "normalizedCollisions", catalog.NormalizedCollisions.ToString(CultureInfo.InvariantCulture)).Append(',');
+                Append(sb, "lookups", Lookups.ToString(CultureInfo.InvariantCulture)).Append(',');
+                Append(sb, "uiHits", UiHits.ToString(CultureInfo.InvariantCulture)).Append(',');
+                Append(sb, "kagHits", KagLines.ToString(CultureInfo.InvariantCulture)).Append(',');
+                Append(sb, "animHits", AnimLines.ToString(CultureInfo.InvariantCulture)).Append(',');
+                Append(sb, "replacements", Replacements.ToString(CultureInfo.InvariantCulture)).Append(',');
+                Append(sb, "depthSkips", DepthSkips.ToString(CultureInfo.InvariantCulture)).Append(',');
+                Append(sb, "dumped", Dumped.ToString(CultureInfo.InvariantCulture)).Append(',');
+                Append(sb, "suppressed", Suppressed.ToString(CultureInfo.InvariantCulture));
+                sb.Append('}');
+                File.WriteAllText(Path.Combine(dir, "stats.json"), sb.ToString(), new UTF8Encoding(false));
+            }
+            catch
+            {
+                // 统计写失败不影响游戏
+            }
+        }
+
+        private static StringBuilder Append(StringBuilder sb, string key, string value)
+        {
+            sb.Append('"').Append(key).Append("\":\"").Append(value.Replace("\\", "\\\\").Replace("\"", "\\\"")).Append('"');
+            return sb;
+        }
+    }
+}

@@ -1,0 +1,58 @@
+# 游戏本体与构建产物不入库
+game/*
+!game/README.md
+*.zip
+
+# dist 里只提交"编译产物 + 安装脚本"（CI 无游戏文件，无法现场编译），
+# 译文与临时拷贝不入库
+dist/**/translations/
+dist/*.zip
+
+# 从游戏提取的中间产物 / 生成物（体积大 / 含游戏资源）
+out/
+dump/
+dump_snapshots/
+*.aba
+*.ct
+*.arc
+*.unity3d
+*.asset_scene
+*.save
+*.preset
+*.tex
+*.mmesh
+
+# 字体（游戏内嵌字体为商业字体，不得入库；本项目也不分发字体）
+*.ttf
+*.otf
+*.ttc
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.pylibs/
+pylibs/
+
+# .NET
+bin/
+obj/
+
+# 编辑器
+.vs/
+.idea/
+*.user
+
+# 临时分析输出
+_*.txt
+
+
+# 子代理工作区
+.tmp/
+
+
+# 从游戏提取的剧本文本与工具生成物，不入库
+build/script/
+build/gen/
+translations/raw/
+

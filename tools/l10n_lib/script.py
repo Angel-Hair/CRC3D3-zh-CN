@@ -1,0 +1,321 @@
+"""script.arc 提取、切批、译文配对。"""
+import io
+import json
+import os
+import re
+
+from .catalog import load_table
+from .paths import BUILD_DIR, ROOT, TRANS_DIR
+from .warc import parse_warc
+
+TAG = re.compile(r'\[[^\]]*\]|<[^>]*>|%[^%\s]{1,24}%')
+BRACKET = re.compile(r'\[[^\[\]\n]{1,60}\]')
+KANJI = re.compile(r'[\u4e00-\u9fff]')
+JP = re.compile(r'[\u3040-\u30ff\u4e00-\u9fff]')
+CODE_TAGGED = re.compile(
+    r'(instanceof|typeof|\bvar\s|\bfunction\s|=>|\breturn\s|\brelease\s*\(|\bdm\s*\(|_dmlist|drawstr'
+    r'|\[tmp\[|\[Array\]|\[Dictionary\]|\[intrandom|\["|"\s*\+|\+\s*"'
+    r'|GetRandomScenarioName|GetCurrentCameraPos|___tmp_)')
+
+
+def tagged_kind(s):
+    """含括号的行分三类：可译对白 / 纯占位符 / 引擎代码。"""
+    if CODE_TAGGED.search(s):
+        return 'code'
+    if not JP.search(s):
+        return 'skip'
+    return 'text'
+
+
+def token_signature(s):
+    import collections
+    return collections.Counter(BRACKET.findall(s))
+
+SMALL_KANA = set('っゃゅょぁぃぅぇぉャュョァィゥェォ')
+JUNK = re.compile(r'^[\{\}\[\]\(\)\|<>=\*\+/\\…。、・\s]+$')
+CODE_WORDS = {'else', 'if', 'endif', 'br', 'clear', 'wait', 'end', 'return'}
+STRIP = re.compile(r'[\s…。、・！？!?ー~～「」『』,.\-—]+')
+STRUCT = '「」『』…！？'
+
+
+def is_trivial_moan(s):
+    core = STRIP.sub('', s)
+    if len(core) >= 3 and len(set(core)) <= 1:
+        return True
+    if len(core) >= 5 and len(set(core)) <= 2:
+        return True
+    return False
+
+
+def classify(s):
+    t = s.strip()
+    if not t or JUNK.match(t) or t.lower() in CODE_WORDS:
+        return 'junk'
+    if KANJI.search(t):
+        return 'dialogue'
+    # 无汉字的行里，只有「很短 + 小假名占比高」才当拟声。
+    # 旧判据是 `len<=4 or 小假名>=12%`，`っ` 又极常见，于是
+    # 「なんで？」「え？」「わかったよ。それじゃ――」「そっか。」这类真对白
+    # 全被判成拟声，既不进对白批次也不翻译，实机一直显示日文。
+    if len(t) <= 8:
+        small = sum(1 for c in t if c in SMALL_KANA)
+        if small / max(1, len(t)) >= 0.30:
+            return 'moan'
+    return 'dialogue'
+
+
+def is_text_line(s):
+    s = s.strip()
+    if not s or s[0] in '@*;#':
+        return False
+    if re.fullmatch(r'[-=─-╌\s]+', s):
+        return False
+    return True
+
+
+def extract(arc, outdir=None, batch_size=800, only_missing=False, include_tagged=True,
+            tagged_batch_size=400):
+    outdir = outdir or os.path.join(BUILD_DIR, 'script')
+    bdir = os.path.join(outdir, 'batches')
+    os.makedirs(bdir, exist_ok=True)
+
+    done = load_table() if only_missing else {}
+
+    entry_lines = []
+    total = junk = trivial = 0
+
+    for body in parse_warc(arc):
+        try:
+            txt = body.decode('utf-8-sig')
+        except UnicodeDecodeError:
+            txt = body.decode('utf-8', 'replace')
+        lines = []
+        for ln in txt.split('\n'):
+            ln = ln.rstrip('\r')
+            if not is_text_line(ln):
+                continue
+            s = ln.strip()
+            total += 1
+            kind = classify(s)
+            if kind == 'junk':
+                junk += 1
+                continue
+            if kind == 'moan' and is_trivial_moan(s):
+                trivial += 1
+                continue
+            lines.append(s)
+        entry_lines.append(lines)
+
+    per_entry = [sum(1 for s in ls if classify(s) == 'dialogue') for ls in entry_lines]
+    order = sorted(range(len(entry_lines)), key=lambda i: -per_entry[i])
+    seq = []
+    for i in order:
+        seq.extend(entry_lines[i])
+
+    dialog, moan, tagged, tagged_skip = [], [], [], []
+    seen = set()
+    for s in seq:
+        if s in seen:
+            continue
+        seen.add(s)
+        if TAG.search(s):
+            kind = tagged_kind(s)
+            if kind != 'text':
+                tagged_skip.append(s)
+            elif s not in done:
+                tagged.append(s)
+        elif classify(s) == 'moan':
+            moan.append(s)
+        elif s not in done:
+            dialog.append(s)
+
+    for f in os.listdir(bdir):
+        if f.endswith('.tsv'):
+            os.remove(os.path.join(bdir, f))
+
+    def write_batches(prefix, items, size):
+        n = 0
+        for i in range(0, len(items), size):
+            n += 1
+            path = os.path.join(bdir, f'{prefix}_{n:03d}.tsv')
+            with io.open(path, 'w', encoding='utf-8', newline='\n') as f:
+                f.write('# 原文\t译文\n')
+                for t in items[i:i + size]:
+                    f.write(t + '\t\n')
+        return n
+
+    nd = write_batches('s', dialog, batch_size)
+    nt = write_batches('t', tagged, tagged_batch_size) if include_tagged else 0
+
+    with io.open(os.path.join(outdir, 'script_dialogue.jsonl'), 'w', encoding='utf-8', newline='\n') as f:
+        for t in dialog:
+            f.write(json.dumps({'text': t}, ensure_ascii=False) + '\n')
+    with io.open(os.path.join(outdir, 'script_tagged.jsonl'), 'w', encoding='utf-8', newline='\n') as f:
+        for t in tagged:
+            f.write(json.dumps({'text': t}, ensure_ascii=False) + '\n')
+    with io.open(os.path.join(outdir, 'script_tagged_skip.jsonl'), 'w', encoding='utf-8', newline='\n') as f:
+        for t in tagged_skip:
+            f.write(json.dumps({'text': t}, ensure_ascii=False) + '\n')
+    with io.open(os.path.join(outdir, 'script_moan.jsonl'), 'w', encoding='utf-8', newline='\n') as f:
+        for t in moan:
+            f.write(json.dumps({'text': t}, ensure_ascii=False) + '\n')
+    with io.open(os.path.join(outdir, 'script_lines.jsonl'), 'w', encoding='utf-8', newline='\n') as f:
+        for t in seq:
+            f.write(json.dumps({'text': t}, ensure_ascii=False) + '\n')
+
+    lines_out = [
+        '## script.arc 提取结果',
+        f'对白行总数        {total:,}',
+        f'跳过：纯符号/代码 {junk:,}',
+        f'跳过：无意义拟声  {trivial:,}',
+        f'对白（本次切批）  {len(dialog):,} 条 / {sum(len(t) for t in dialog):,} 字  → {nd} 批',
+        f'含占位符可译      {len(tagged):,} 条  → {nt} 批（t_ 前缀）',
+        f'含占位符跳过      {len(tagged_skip):,} 条（引擎代码/纯占位符）',
+        f'拟声（不译）      {len(moan):,} 条 / {sum(len(t) for t in moan):,} 字',
+        f'唯一文本行        {len(seq):,}',
+        '',
+        f'## 批次：普通对白每批 {batch_size} 条，占位符对白每批 {tagged_batch_size} 条',
+        f'  s_001 ~ s_{nd:03d}  普通对白',
+        f'  t_001 ~ t_{nt:03d}  含 [HF] 等占位符（保留占位符翻译）',
+    ]
+    io.open(os.path.join(outdir, 'script_stats.txt'), 'w', encoding='utf-8', newline='\n').write('\n'.join(lines_out))
+    print('\n'.join(lines_out))
+    return outdir
+
+
+def signature(s):
+    return tuple(s.count(c) for c in STRUCT)
+
+
+def find_shift(src, dst, window=12):
+    mism = [i for i in range(min(len(src), len(dst))) if signature(src[i]) != signature(dst[i])]
+    if not mism:
+        return None
+    run_start = mism[0]
+    prev = mism[0]
+    for i in mism[1:]:
+        if i - prev > 3:
+            run_start = i
+        elif i - run_start + 1 >= window:
+            return run_start
+        prev = i
+    return run_start if len(mism) >= window else None
+
+
+def batch_jsonl(src, prefix, size=400, outdir=None, only_missing=True):
+    """把任意 JSONL（每行 {"text": ...}）切成 `pair` 能吃的批次。
+
+    用于给 `script extract` 不产批次的那几类（例如被判为拟声的行）单独切批。
+    """
+    if not os.path.exists(src):
+        raise SystemExit('找不到来源：' + src)
+    outdir = outdir or os.path.join(BUILD_DIR, 'batches')
+    os.makedirs(outdir, exist_ok=True)
+    for f in os.listdir(outdir):
+        if f.endswith('.tsv'):
+            os.remove(os.path.join(outdir, f))
+
+    done = load_table() if only_missing else {}
+    items = []
+    for line in io.open(src, encoding='utf-8'):
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            s = json.loads(line)['text']
+        except Exception:
+            continue
+        if s in done:
+            continue
+        items.append(s.replace('\\', '\\\\').replace('\t', '\\t')
+                     .replace('\r', '\\r').replace('\n', '\\n'))
+
+    n = 0
+    for i in range(0, len(items), size):
+        n += 1
+        with io.open(os.path.join(outdir, '%s_%03d.tsv' % (prefix, n)), 'w',
+                     encoding='utf-8', newline='\n') as f:
+            f.write('# 原文\t译文\n')
+            for s in items[i:i + size]:
+                f.write(s + '\t\n')
+    print('%s：%d 条 -> %d 批（每批 %d）-> %s' % (os.path.basename(src), len(items), n, size, outdir))
+    return n
+
+
+def pair(batch_id, raw_path=None, out_name=None, batch_dir=None, unescape_newlines=False):
+    bdir = batch_dir or os.path.join(BUILD_DIR, 'script', 'batches')
+    tsv = os.path.join(bdir, f'{batch_id}.tsv')
+    if not os.path.exists(tsv):
+        raise SystemExit(f'找不到批次：{tsv}（先运行 script extract）')
+
+    raw_path = raw_path or os.path.join(ROOT, 'translations', 'raw', f'{batch_id}.txt')
+    if not os.path.exists(raw_path):
+        raise SystemExit(f'找不到译文：{raw_path}')
+
+    src = []
+    for line in io.open(tsv, encoding='utf-8'):
+        line = line.rstrip('\n')
+        if not line or line.startswith('#'):
+            continue
+        src.append(line.split('\t')[0])
+
+    dst = [line.rstrip('\n').strip() for line in io.open(raw_path, encoding='utf-8')]
+    while dst and dst[-1] == '':
+        dst.pop()
+
+    if unescape_newlines:
+        def unesc(s):
+            return s.replace('\\r\\n', '\r\n').replace('\\n', '\n').replace('\\r', '\r').replace('\\t', '\t')
+        src = [unesc(s) for s in src]
+        dst = [unesc(s) for s in dst]
+
+    problems = []
+    if len(src) != len(dst):
+        problems.append(f'行数不一致：原文 {len(src)} 行，译文 {len(dst)} 行')
+    empty = [i + 1 for i, d in enumerate(dst) if not d]
+    if empty:
+        problems.append(f'译文有 {len(empty)} 行为空：{empty[:10]}')
+    from .catalog import KANA
+    kana = [i + 1 for i, d in enumerate(dst) if KANA.search(d)]
+    if kana:
+        problems.append(f'译文含日文假名 {len(kana)} 行：{kana[:10]}')
+
+    # 占位符必须原样保留：数量与种类都按行比对
+    if len(src) == len(dst):
+        bad_tokens = [i + 1 for i in range(len(src)) if token_signature(src[i]) != token_signature(dst[i])]
+        if bad_tokens:
+            problems.append(f'占位符不一致 {len(bad_tokens)} 行：{bad_tokens[:10]}')
+
+    if len(src) == len(dst):
+        n_mis = sum(1 for i in range(len(src)) if signature(src[i]) != signature(dst[i]))
+        rate = n_mis / max(1, len(src))
+        if rate > 0.10:
+            shift = find_shift(src, dst)
+            problems.append(f'疑似行错位：结构失配 {n_mis}/{len(src)} = {rate:.1%}'
+                            + (f'，错位起点约第 {shift + 1} 行' if shift is not None else ''))
+
+    if problems:
+        print('校验失败，未生成 JSONL：')
+        for p in problems:
+            print('  -', p)
+        return 1
+
+    n = min(len(src), len(dst))
+    if not out_name:
+        prefix = 'script_tagged' if batch_id.startswith('t_') else 'script'
+        if batch_id.startswith('c_'):
+            prefix = 'code'
+        existing = [f for f in os.listdir(TRANS_DIR)
+                    if re.fullmatch(re.escape(prefix) + r'_(\d+)\.jsonl', f)]
+        nxt = max((int(re.search(r'(\d+)', f).group(1)) for f in existing), default=0) + 1
+        out_name = f'{prefix}_{nxt:03d}.jsonl'
+    if not out_name.endswith('.jsonl'):
+        out_name += '.jsonl'
+
+    out = os.path.join(TRANS_DIR, out_name)
+    with io.open(out, 'w', encoding='utf-8', newline='\n') as f:
+        for i in range(n):
+            f.write(json.dumps({'original': src[i], 'text': dst[i]}, ensure_ascii=False) + '\n')
+
+    print(f'{batch_id}: {n} 条 -> {os.path.basename(out)}')
+    return 0

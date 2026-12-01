@@ -1,0 +1,45 @@
+name: Release
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  check:
+    uses: ./.github/workflows/checks.yml
+
+  package:
+    needs: check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      # 注意：package.py 的 --verify-source 是「校验后直接退出」，不会打包。
+      # 校验已在上面的 check 任务里做过，这里只负责生成 zip。
+      - name: 组装发行包
+        run: |
+          set -e
+          VER="${GITHUB_REF_NAME#v}"
+          if printf '%s' "$VER" | grep -qE '^[0-9]+(\.[0-9]+)*$'; then
+            echo "发行版本：$VER"
+            python build/package.py --version "$VER" --out .
+          else
+            echo "非版本号引用（$GITHUB_REF_NAME），使用 PluginInfo 里的版本"
+            python build/package.py --out .
+          fi
+          ls -lh crc3d3-zh-*.zip
+
+      - name: 附到 Release
+        if: github.event_name == 'release'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: crc3d3-zh-*.zip
+          fail_on_unmatched_files: true

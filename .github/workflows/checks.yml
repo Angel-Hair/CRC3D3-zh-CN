@@ -1,0 +1,60 @@
+name: Checks
+
+# 可复用：CI 与 Release 共用同一套校验，避免两边口径不一致
+on:
+  workflow_call:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: 安装测试依赖
+        run: pip install pytest
+
+      - name: 译文校验
+        run: python tools/l10n.py verify
+
+      - name: 术语与字符集
+        run: |
+          python tools/l10n.py terms check
+          python tools/l10n.py charset check
+
+      - name: Python 单测
+        run: python -m pytest tests -q
+
+      - name: DLL 与源码一致
+        run: python build/package.py --verify-source
+
+      - name: 仓库卫生
+        run: |
+          echo "扫描不该入库的文件类型…"
+          bad=$(git ls-files | grep -Ei '\.(aba|ct|arc|unity3d|asset_scene|ttf|otf|ttc|save|preset|tex|mmesh)$' || true)
+          if [ -n "$bad" ]; then
+            echo "以下文件不允许入库："
+            echo "$bad"
+            exit 1
+          fi
+          big=$(git ls-files -z | xargs -0 -I{} sh -c 'test -f "{}" && s=$(wc -c < "{}") && [ "$s" -gt 5242880 ] && echo "{} ($s bytes)"' || true)
+          if [ -n "$big" ]; then
+            echo "以下文件超过 5MB，请勿入库："
+            echo "$big"
+            exit 1
+          fi
+          echo "OK"
+
+  # Core 是纯 .NET，不引用游戏程序集，所以 C# 单测可以在没有游戏的机器上跑
+  csharp:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '9.0.x'
+      - name: C# 单测
+        run: dotnet run --project tests/Crc3d3.Tests.csproj -c Release

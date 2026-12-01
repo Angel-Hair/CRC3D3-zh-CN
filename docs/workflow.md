@@ -1,0 +1,114 @@
+# 翻译流程
+
+核心原则：**能离线拿到的就不要靠玩**。本作的文本有三个来源，其中两个完全离线可解；
+只有运行时才拼出来的少数文本需要实机收集。
+
+## 一、三个离线来源
+
+| 来源 | 命令 | 内容 |
+|---|---|---|
+| 数据表 | `python tools\l10n.py csv export` | 商品名、地点、事件、SNS 正文、约会路线等 |
+| UI 预制体 | `python tools\l10n.py ui export` | 界面上的静态文字（页签、按钮、说明） |
+| 程序集字面量 | `python tools\l10n.py code strings --missing` | 代码里硬编码的菜单、确认框、提示 |
+
+三者都会自动对比现有译文表，只列出缺口，所以更新游戏后重复执行即可得到增量。
+
+**数据表**输出到 `build/gen/csv/`，`csv_pending.tsv` 是待译清单，报告里有逐表统计。
+格式与"分块 LZ4 必须拼接"这个坑见 `docs/formats.md`。随机姓名库会被自动排除。
+
+**UI 预制体**输出到 `build/gen/ui3d_text.jsonl`，附带每条文本所在的 GameObject 名，便于判断用途。
+这一步依赖 `TypeTreeGeneratorAPI`（`tools/requirements.txt` 已含）：发行版剥掉了
+MonoBehaviour 的类型树，必须用游戏自带的 Managed 程序集反向重建，否则一个字都读不出来。
+
+**程序集字面量**只是候选池，里面混着日志、调试串、拼接碎片。先按所在类型过滤
+（`CRC.UI.*`、`*Menu*`、`*Panel*`、`*Window*`、`AdvSystem.*` 等），通常从一两千条缩到一两百条。
+`build/gen/code_context.tsv` 提供"字面量 ← 类型/方法"的映射。
+
+## 二、运行时收集（只用于离线拿不到的）
+
+少数文本是运行时拼出来的，离线源里没有。补丁会把所有没命中的原文写进
+`dump/untranslated.txt`；启动游戏、走到对应界面即可，**每个面板点开一次就够**——
+补丁每 2 秒全量扫一次场上文本，面板关掉了也还在内存里，之后一直会被扫到。
+
+清洗成待译清单：
+
+```
+python tools\l10n.py dump analyze <dump文件路径>
+```
+
+脚本会依次剔除占位符与调试串、玩家输入的名字（带零宽字符）、打字机中间帧、
+以及已进入译文表的条目。
+
+`dump/miss-sites.txt` 记录每条未命中文本是由哪个游戏方法交进来的，用于判断是哪个界面漏了。
+
+## 三、翻译与配对
+
+译文写进 `translations/zh-CN/*.jsonl`，每行一条 `{"original":...,"text":...}`。
+按批次分文件（`ui`、`gameplay`、`script_*`、`csv_*`…），加载时按文件名排序、后加载覆盖先加载。
+
+大批量翻译走「写纯译文 → 脚本配对」：把待译项切成一批几百行的 TSV，译者只写目标语言的纯文本
+（一行对一行），再由脚本与原文配对并校验。这样译者不必碰 JSON，错行也能被发现。
+
+```
+python tools\l10n.py script batches --from <jsonl> --prefix m --size 350   # 切批
+python tools\l10n.py script pair <批次号> --raw <译文.txt> --out <输出.jsonl> --unescape
+```
+
+`pair` 会检查行数、空行、残留假名、占位符一致性，以及**结构标点失配率**
+（行数对得上但整段错位的情况，只靠行数查不出来）。任何一项不过都不会生成 JSONL。
+
+三条硬性要求：
+
+- `original` 与原文逐字一致，**换行必须是真实换行**（dump 里的 `\n` 是转义写法，抄进去要还原）
+- 保留占位符（`{0}`、`[HF]`）与富文本标签（`<color=...>`）
+- 同一术语与 `translations/GLOSSARY.md` 一致
+
+含 `[HF]` 的行按普通行翻译、占位符原样保留即可，游戏会在显示前替换成人名。
+
+## 四、校验与发布
+
+```
+python tools\l10n.py verify         # JSON/重复/假名/占位符/换行
+python tools\l10n.py terms check    # 严格术语一致性
+python tools\l10n.py charset check  # 新增用字是否已被字体预热覆盖
+```
+
+通过后：
+
+```
+build\build.ps1 -Pack               # 编译 + 写 build-info + 打包
+```
+
+`charset gen` 会在 `charset check` 报缺字时重新生成预热字符集。
+
+大批量翻译建议用子代理并行，编排经验与质量闸门见 `docs/SUBAGENT-PLAYBOOK.md`。
+
+## 五、角色编辑器
+
+编辑器（CR EditSystem）是**独立进程**，链路与主游戏不同，需要单独处理三件事。
+
+**1. 语言表回填**
+
+它的词条在 `kcesplg_crc3d3/GameData/assets/language.aba`，含日语、英语、简中、繁中四列。
+编辑器不接受中文语言码（启动后会改回 `ja`），所以做法是**把中文写进日语列**：
+游戏永远读这一列，未翻译的条目仍显示原文，界面不会出现空白。
+
+```
+python tools\l10n.py kces export    # 导出词条与待译清单
+python tools\l10n.py kces build     # 回填（默认写 ja 列）
+python tools\l10n.py kces verify    # 校验只有目标列变了
+```
+
+回填覆盖率另算：译文写在 `translations/kces_zh_short.tsv`（Term → 中文）。
+
+**2. 安装补丁**
+
+编辑器目录下有自己的一份 `CR EditSystem.exe`，需要在那下面再装一份 BepInEx 与同一份插件，
+否则面板说明、选项按钮这类硬编码文本仍是日文。
+
+**3. 备份**
+
+安装前先备份原始 `language.aba`，回滚只需把备份复制回去。
+
+`kces` 子命令需要 UnityPy。已知的两处官方错译（中文列把 `お尻` 标成"臀围"等）见 `docs/formats.md`，
+遇到语义存疑的条目要对照官方英文列。
