@@ -103,6 +103,33 @@ class TestClassify(unittest.TestCase):
         self.assertEqual(script.classify('endif'), 'junk')
 
 
+class TestScriptParsing(unittest.TestCase):
+    """script.arc 里的系统消息与装饰分隔行。"""
+
+    def test_js_unescape(self):
+        self.assertEqual(script.js_unescape(r'一行目\n二行目'), '一行目\n二行目')
+        self.assertEqual(script.js_unescape(r"it\'s"), "it's")
+        self.assertEqual(script.js_unescape(r'a\\b'), 'a\\b')
+        self.assertEqual(script.js_unescape('そのまま'), 'そのまま')
+
+    def test_system_call(self):
+        line = r'''@eval exp="CallSystemMessage('◆ミッション\nバーの店内で')"'''
+        m = script.SYSTEM_CALL.search(line)
+        self.assertIsNotNone(m)
+        self.assertEqual(script.js_unescape(m.group(1)), '◆ミッション\nバーの店内で')
+
+    def test_separator_detection(self):
+        self.assertEqual(script.separator_text('--------オプション--------'), 'オプション')
+        self.assertEqual(script.separator_text('〓〓女1人、男1人〓〓'), '女1人、男1人')
+        self.assertIsNone(script.separator_text('普通の選択肢'))
+        # `─`(U+2500) 在本作剧本里是正常破折号对白，不能被当成装饰分隔行
+        self.assertIsNone(script.separator_text('──でも、気づいたの。怖いのは──'))
+
+    def test_tsv_escape_roundtrip(self):
+        for s in ('a\tb', 'a\nb', 'a\\b', '日本語\n二行目', '一行目\r\n二行目'):
+            self.assertEqual(script._unesc(script._esc(s)), s)
+
+
 class TestCatalog(unittest.TestCase):
     def test_load_table(self):
         target = os.path.join(WORK, 'cat')

@@ -90,8 +90,66 @@ def tag_text(line):
     return None
 
 
+# 系统消息（右侧弹窗）藏在 @eval 的 JS 表达式里：
+#   @eval exp="CallSystemMessage('オートセーブしました。\nコンフィグから…')"
+# 这类行以 `@` 开头，is_text_line() 会整行跳过，所以必须单独扫一遍。
+# 实测 411 处调用全是纯单引号字面量，没有拼接、没有双引号参数。
+SYSTEM_CALL = re.compile(r"CallSystemMessage\s*\(\s*'((?:[^'\\]|\\.)*)'\s*\)")
+
+# 装饰分隔行：`-----标题-----`、`〓〓第1章〓〓`。它们出现在 @ChoicesSet 里，
+# 会真的显示成玩法菜单的分隔条，但内容多为内部代号，单独归类、不进对白批次。
+# 注意：`─`(U+2500) 在本作剧本里是正常破折号对白（`──でも、気づいたの。`），不能算装饰符。
+SEP = re.compile(r'^([-=〓■□◆◇★☆]{2,})(.*?)\1$')
+
+_JS_ESCAPES = {'n': '\n', 'r': '\r', 't': '\t', "'": "'", '"': '"', '\\': '\\'}
+
+
+def js_unescape(s):
+    """还原 JS 单引号字符串里的转义。`\\n` 在展示时是真实换行。"""
+    out = []
+    i, n = 0, len(s)
+    while i < n:
+        c = s[i]
+        if c == '\\' and i + 1 < n:
+            e = s[i + 1]
+            out.append(_JS_ESCAPES.get(e, e))
+            i += 2
+            continue
+        out.append(c)
+        i += 1
+    return ''.join(out)
+
+
+def separator_text(s):
+    """装饰分隔行返回中间那段文字，否则返回 None。"""
+    m = SEP.match(s.strip())
+    return m.group(2).strip() if m else None
+
+
+def _esc(s):
+    """TSV 行转义：反斜杠先行，再转义换行/制表符。"""
+    return (s.replace('\\', '\\\\').replace('\t', '\\t')
+             .replace('\r', '\\r').replace('\n', '\\n'))
+
+
+def _unesc(s):
+    """`_esc` 的逆运算，单趟扫描，避免链式 replace 的次序问题。"""
+    out = []
+    i, n = 0, len(s)
+    while i < n:
+        c = s[i]
+        if c == '\\' and i + 1 < n:
+            e = s[i + 1]
+            out.append({'n': '\n', 'r': '\r', 't': '\t', '\\': '\\'}.get(e, e))
+            i += 2
+            continue
+        out.append(c)
+        i += 1
+    return ''.join(out)
+
+
 def extract(arc, outdir=None, batch_size=800, only_missing=False, include_tagged=True,
-            tagged_batch_size=400):
+            tagged_batch_size=400, sys_batch_size=400):
     outdir = outdir or os.path.join(BUILD_DIR, 'script')
     bdir = os.path.join(outdir, 'batches')
     os.makedirs(bdir, exist_ok=True)
@@ -99,6 +157,7 @@ def extract(arc, outdir=None, batch_size=800, only_missing=False, include_tagged
     done = load_table() if only_missing else {}
 
     entry_lines = []
+    system_raw = []
     total = junk = trivial = 0
 
     for body in parse_warc(arc):
@@ -109,6 +168,8 @@ def extract(arc, outdir=None, batch_size=800, only_missing=False, include_tagged
         lines = []
         for ln in txt.split('\n'):
             ln = ln.rstrip('\r')
+            for m in SYSTEM_CALL.finditer(ln):
+                system_raw.append(m.group(1))
             t = tag_text(ln)
             if t is not None:
                 total += 1
@@ -135,13 +196,15 @@ def extract(arc, outdir=None, batch_size=800, only_missing=False, include_tagged
     for i in order:
         seq.extend(entry_lines[i])
 
-    dialog, moan, tagged, tagged_skip = [], [], [], []
+    dialog, moan, tagged, tagged_skip, separators = [], [], [], [], []
     seen = set()
     for s in seq:
         if s in seen:
             continue
         seen.add(s)
-        if TAG.search(s):
+        if separator_text(s) is not None:
+            separators.append(s)
+        elif TAG.search(s):
             kind = tagged_kind(s)
             if kind != 'text':
                 tagged_skip.append(s)
@@ -152,11 +215,23 @@ def extract(arc, outdir=None, batch_size=800, only_missing=False, include_tagged
         elif s not in done:
             dialog.append(s)
 
+    # 系统消息（右侧弹窗）：@eval 里的 CallSystemMessage 参数
+    system, seen_sys = [], set()
+    for raw in system_raw:
+        v = js_unescape(raw).strip()
+        if not v or v in seen_sys:
+            continue
+        seen_sys.add(v)
+        if v in done:
+            continue
+        system.append(v)
+
     for f in os.listdir(bdir):
         if f.endswith('.tsv'):
             os.remove(os.path.join(bdir, f))
 
     def write_batches(prefix, items, size):
+        # TSV 是行式格式，条目内的反斜杠与换行/制表符必须转义；`pair` 会自动还原。
         n = 0
         for i in range(0, len(items), size):
             n += 1
@@ -164,14 +239,21 @@ def extract(arc, outdir=None, batch_size=800, only_missing=False, include_tagged
             with io.open(path, 'w', encoding='utf-8', newline='\n') as f:
                 f.write('# 原文\t译文\n')
                 for t in items[i:i + size]:
-                    f.write(t + '\t\n')
+                    f.write(_esc(t) + '\t\n')
         return n
 
     nd = write_batches('s', dialog, batch_size)
     nt = write_batches('t', tagged, tagged_batch_size) if include_tagged else 0
+    ns = write_batches('sys', system, sys_batch_size)
 
     with io.open(os.path.join(outdir, 'script_dialogue.jsonl'), 'w', encoding='utf-8', newline='\n') as f:
         for t in dialog:
+            f.write(json.dumps({'text': t}, ensure_ascii=False) + '\n')
+    with io.open(os.path.join(outdir, 'script_system.jsonl'), 'w', encoding='utf-8', newline='\n') as f:
+        for t in system:
+            f.write(json.dumps({'text': t}, ensure_ascii=False) + '\n')
+    with io.open(os.path.join(outdir, 'script_separators.jsonl'), 'w', encoding='utf-8', newline='\n') as f:
+        for t in separators:
             f.write(json.dumps({'text': t}, ensure_ascii=False) + '\n')
     with io.open(os.path.join(outdir, 'script_tagged.jsonl'), 'w', encoding='utf-8', newline='\n') as f:
         for t in tagged:
@@ -186,6 +268,15 @@ def extract(arc, outdir=None, batch_size=800, only_missing=False, include_tagged
         for t in seq:
             f.write(json.dumps({'text': t}, ensure_ascii=False) + '\n')
 
+    batch_lines = []
+    for prefix, count, label in (
+            ('s', nd, '普通对白'),
+            ('t', nt, '含 [HF] 等占位符（保留占位符翻译）'),
+            ('sys', ns, r'@eval CallSystemMessage 的系统消息（\n 已还原成真实换行）')):
+        batch_lines.append(
+            f'  {prefix}_001 ~ {prefix}_{count:03d}  {label}' if count
+            else f'  （{label}：无缺口，未切批）')
+
     lines_out = [
         '## script.arc 提取结果',
         f'对白行总数        {total:,}',
@@ -195,12 +286,13 @@ def extract(arc, outdir=None, batch_size=800, only_missing=False, include_tagged
         f'含占位符可译      {len(tagged):,} 条  → {nt} 批（t_ 前缀）',
         f'含占位符跳过      {len(tagged_skip):,} 条（引擎代码/纯占位符）',
         f'拟声（不译）      {len(moan):,} 条 / {sum(len(t) for t in moan):,} 字',
-        f'唯一文本行        {len(seq):,}',
+        f'系统消息（弹窗）  {len(system):,} 条 / {sum(len(t) for t in system):,} 字  → {ns} 批（sys_ 前缀）',
+        f'装饰分隔行        {len(separators):,} 条（@ChoicesSet 里的 ----标题---- 之类，单独归类，未切批）',
+        f'文本行合计        {len(seq):,}（去重 {len(set(seq)):,}）',
         '',
-        f'## 批次：普通对白每批 {batch_size} 条，占位符对白每批 {tagged_batch_size} 条',
-        f'  s_001 ~ s_{nd:03d}  普通对白',
-        f'  t_001 ~ t_{nt:03d}  含 [HF] 等占位符（保留占位符翻译）',
-    ]
+        f'## 批次：普通对白每批 {batch_size} 条，占位符对白每批 {tagged_batch_size} 条，'
+        f'系统消息每批 {sys_batch_size} 条',
+    ] + batch_lines
     io.open(os.path.join(outdir, 'script_stats.txt'), 'w', encoding='utf-8', newline='\n').write('\n'.join(lines_out))
     print('\n'.join(lines_out))
     return outdir
@@ -250,8 +342,7 @@ def batch_jsonl(src, prefix, size=400, outdir=None, only_missing=True):
             continue
         if s in done:
             continue
-        items.append(s.replace('\\', '\\\\').replace('\t', '\\t')
-                     .replace('\r', '\\r').replace('\n', '\\n'))
+        items.append(_esc(s))
 
     n = 0
     for i in range(0, len(items), size):
@@ -286,11 +377,9 @@ def pair(batch_id, raw_path=None, out_name=None, batch_dir=None, unescape_newlin
     while dst and dst[-1] == '':
         dst.pop()
 
-    if unescape_newlines:
-        def unesc(s):
-            return s.replace('\\r\\n', '\r\n').replace('\\n', '\n').replace('\\r', '\r').replace('\\t', '\t')
-        src = [unesc(s) for s in src]
-        dst = [unesc(s) for s in dst]
+    if unescape_newlines or any('\\' in s for s in src):
+        src = [_unesc(s) for s in src]
+        dst = [_unesc(s) for s in dst]
 
     problems = []
     if len(src) != len(dst):
@@ -325,9 +414,15 @@ def pair(batch_id, raw_path=None, out_name=None, batch_dir=None, unescape_newlin
 
     n = min(len(src), len(dst))
     if not out_name:
-        prefix = 'script_tagged' if batch_id.startswith('t_') else 'script'
-        if batch_id.startswith('c_'):
+        prefix = 'script'
+        if batch_id.startswith('t_'):
+            prefix = 'script_tagged'
+        elif batch_id.startswith('c_'):
             prefix = 'code'
+        elif batch_id.startswith('sys_'):
+            # 命名成 script_system_*：`terms check` 默认只查 script_*.jsonl，
+            # 这样系统消息也会走严格术语校验
+            prefix = 'script_system'
         existing = [f for f in os.listdir(TRANS_DIR)
                     if re.fullmatch(re.escape(prefix) + r'_(\d+)\.jsonl', f)]
         nxt = max((int(re.search(r'(\d+)', f).group(1)) for f in existing), default=0) + 1

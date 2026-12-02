@@ -15,13 +15,17 @@ pip install -r tools\requirements.txt      # UnityPy、lz4、fontTools、TypeTre
 
 ### 一、补译文
 
-**优先走离线，不要靠玩。** 游戏文本有三个来源，前两个不用开游戏：
+**优先走离线，不要靠玩。** 游戏文本有四个来源，全都不用开游戏：
 
 ```powershell
 python tools\l10n.py csv export        # 数据表：商品/地点/事件/SNS 正文
 python tools\l10n.py ui export         # UI 预制体：界面上的静态文字
 python tools\l10n.py code strings --missing   # 程序集里的硬编码文案
+python tools\l10n.py script extract game\GameData\script.arc --only-missing   # 剧本对白 + 右侧弹窗系统消息
 ```
+
+最后一条同时产出 `sys_` 批次：游戏右下的提示条（自动存档、任务完成、约会完成）
+藏在剧本的 `@eval CallSystemMessage('…')` 里，不走任何文本入口，只能从这里拿。
 
 `code strings` 只是候选池，里面混着日志和拼接碎片，先按 `ldstr` 所在的包含类型过滤
 （`CRC.UI.*`、`*Menu*`、`*Panel*`、`*Window*`、`AdvSystem.*` 等），通常只剩一两百条。

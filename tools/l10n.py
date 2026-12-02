@@ -58,6 +58,7 @@ def main(argv=None):
     p_se.add_argument('--out', default=None)
     p_se.add_argument('--batch-size', type=int, default=800)
     p_se.add_argument('--tagged-batch-size', type=int, default=400)
+    p_se.add_argument('--sys-batch-size', type=int, default=400, help='系统消息（@eval CallSystemMessage）每批条数')
     p_se.add_argument('--only-missing', action='store_true', help='只切未翻译的行')
     p_se.add_argument('--no-tagged', action='store_true', help='不为含占位符的行切批')
     p_sp = ssub.add_parser('pair', help='把纯译文与批次配对成 JSONL')
@@ -140,7 +141,7 @@ def main(argv=None):
         if args.script_command == 'extract':
             script.extract(args.arc, args.out, args.batch_size,
                            args.only_missing, not args.no_tagged,
-                           args.tagged_batch_size)
+                           args.tagged_batch_size, args.sys_batch_size)
             return 0
         if args.script_command == 'batches':
             script.batch_jsonl(args.src, args.prefix, args.size, args.out)

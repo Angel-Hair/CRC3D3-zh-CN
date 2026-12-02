@@ -3,13 +3,38 @@
 核心原则：**能离线拿到的就不要靠玩**。本作的文本有三个来源，其中两个完全离线可解；
 只有运行时才拼出来的少数文本需要实机收集。
 
-## 一、三个离线来源
+## 一、四个离线来源
 
 | 来源 | 命令 | 内容 |
 |---|---|---|
 | 数据表 | `python tools\l10n.py csv export` | 商品名、地点、事件、SNS 正文、约会路线等 |
 | UI 预制体 | `python tools\l10n.py ui export` | 界面上的静态文字（页签、按钮、说明） |
 | 程序集字面量 | `python tools\l10n.py code strings --missing` | 代码里硬编码的菜单、确认框、提示 |
+| 剧本系统消息 | `python tools\l10n.py script extract game\GameData\script.arc` | 右侧弹窗（`@eval CallSystemMessage('…')`） |
+
+前三个见下文；第四个是 2026-12 补的，单独说明。
+
+### 剧本系统消息（右侧弹窗）
+
+游戏右下的提示条（自动存档、任务完成、约会完成、相册解锁）不走任何文本入口，
+它藏在 `script.arc` 的 `@eval` 表达式里：
+
+```
+@eval exp="CallSystemMessage('オートセーブしました。\nコンフィグからタイトルに戻る事ができます。\n…')"
+```
+
+`script extract` 早先会把整行 `@` 开头的内容当代码跳过，于是这一整类从来没被提取过
+（实测 411 处调用 / 去重 165 条）。现在它单独产出 `sys_` 批次与 `script_system.jsonl`，
+参数里的 `\n` 会还原成真实换行——因为游戏里就是三行。
+配对后的译文落在 `translations/zh-CN/script_system_*.jsonl`（刻意用 `script_` 前缀，
+这样 `terms check` 默认就会查它）。
+
+注意批次的 TSV 是行式格式，条目内的换行会转义成 `\n`；`script pair` 会自动还原，
+不需要手工加 `--unescape`。
+
+同一批提取还会把 `@ChoicesSet` 里的装饰分隔行（`-----标题-----`、`〓〓标题〓〓`）单独归类到
+`script_separators.jsonl`。它们**会真的显示**成玩法菜单的分隔条，只是内容多为内部代号，
+所以不混进对白缺口统计；真要约时间翻，可以用 `l10n.py script batches` 单独切批。
 
 三者都会自动对比现有译文表，只列出缺口，所以更新游戏后重复执行即可得到增量。
 
