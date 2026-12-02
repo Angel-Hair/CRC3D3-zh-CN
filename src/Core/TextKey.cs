@@ -39,5 +39,92 @@ namespace Crc3d3.Zh.Core
             return full.Length >= prefix.Length
                 && full.StartsWith(prefix, StringComparison.Ordinal);
         }
+
+        /// <summary>占位符展开后允许的人名长度上限。</summary>
+        private const int MaxNameChars = 24;
+
+        /// <summary>
+        /// prefix 是否是"template 展开后字符串"的前缀，把 `[HF]`/`[HF1]`/`[SF]` 当通配符。
+        ///
+        /// 打字机发出的帧是**人名已替换**的（`心は`、`心は挑`），而 DumpSink 里存的
+        /// 译文仍带 `[HF]`（`[HF]は挑むような…`），普通 IsPrefix 永远不成立，
+        /// 于是每行旁白都往 dump 里漏几十条中文前缀帧。
+        /// </summary>
+        public static bool IsTemplatePrefix(string prefix, string template)
+        {
+            if (string.IsNullOrEmpty(prefix) || string.IsNullOrEmpty(template)) return false;
+            if (template.IndexOf('[') < 0) return IsPrefix(prefix, template);
+            return MatchTemplatePrefix(prefix, 0, template, 0, 0, false);
+        }
+
+        /// <summary>
+        /// 逐段比对。`confirmed` 表示"上一个占位符之后已经比对掉至少一个字面字符"——
+        /// 只有确认过字面段才算命中，否则模板以占位符开头时任何短前缀都会被误当成合法人名。
+        /// </summary>
+        private static bool MatchTemplatePrefix(
+            string prefix, int pp, string tpl, int tp, int depth, bool confirmed)
+        {
+            if (depth > 8) return false;
+
+            while (true)
+            {
+                if (pp >= prefix.Length) return confirmed;
+                if (tp >= tpl.Length) return false;
+
+                int tokenLen = TokenLengthAt(tpl, tp);
+                if (tokenLen > 0)
+                {
+                    tp += tokenLen;
+                    int max = Math.Min(MaxNameChars, prefix.Length - pp);
+                    for (int k = 1; k <= max; k++)
+                    {
+                        if (!IsNameChunk(prefix, pp, k)) continue;
+                        if (MatchTemplatePrefix(prefix, pp + k, tpl, tp, depth + 1, false)) return true;
+                    }
+                    return false;
+                }
+
+                if (tpl[tp] != prefix[pp]) return false;
+                tp++;
+                pp++;
+                confirmed = true;
+            }
+        }
+
+        /// <summary>截出来的人名片段像不像人名：不含句读、括号、空白。</summary>
+        private static bool IsNameChunk(string s, int start, int len)
+        {
+            for (int i = start; i < start + len; i++)
+            {
+                char c = s[i];
+                if (c == '[' || c == ']') return false;
+                if (c == '。' || c == '、' || c == '，' || c == '．') return false;
+                if (c == '！' || c == '？' || c == '!' || c == '?') return false;
+                if (c == '…' || c == '‥' || c == '「' || c == '」' || c == '『' || c == '』') return false;
+                if (c == '（' || c == '）' || c == '(' || c == ')' || c == '・' || c == '／' || c == '/')
+                    return false;
+                if (c == ' ' || c == '\u3000' || c == '\t' || c == '\n' || c == '\r') return false;
+            }
+            return true;
+        }
+
+        /// <summary>引擎支持的名字占位符，见 TranslationCatalog.TokenLengthAt 的说明。</summary>
+        private static readonly string[] NameTokens = { "HLF", "HF", "HL", "HN", "SF" };
+
+        private static int TokenLengthAt(string s, int i)
+        {
+            if (s == null || i + 2 >= s.Length || s[i] != '[') return 0;
+            for (int t = 0; t < NameTokens.Length; t++)
+            {
+                string tok = NameTokens[t];
+                int body = i + 1 + tok.Length;
+                if (body >= s.Length) continue;
+                if (string.CompareOrdinal(s, i + 1, tok, 0, tok.Length) != 0) continue;
+                int j = body;
+                while (j < s.Length && s[j] >= '0' && s[j] <= '9') j++;
+                if (j < s.Length && s[j] == ']') return j + 1 - i;
+            }
+            return 0;
+        }
     }
 }

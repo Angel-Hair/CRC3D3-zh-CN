@@ -9,6 +9,6 @@ namespace Crc3d3.Zh.Plugin
         public const string TextGuid = "crc3d3.zhtranslate";
         public const string TextName = "CRC3D3 Chinese Text Replace";
 
-        public const string Version = "0.2.2";
+        public const string Version = "0.3.0";
     }
 }

@@ -23,26 +23,45 @@ namespace Crc3d3.Zh.Core
         private readonly List<string> _files = new List<string>();
 
         /// <summary>
-        /// 含一个角色名占位符的译文，按"键的最后 4 个字符"建索引。
+        /// 含角色名占位符的译文，按"字面段"拆开建模板。
         ///
-        /// 游戏会把 `[HF]` 提前换成人名，之后才把文本交给 TMP，于是
-        /// `[HF]は挑むような…` 这样的键永远匹配不上 `心は挑むような…`。
-        /// 数量统计、恋爱场景旁白、选项都可能走这类路径，逐个找钩子不现实，
-        /// 直接把占位符当通配符匹配更省事。
+        /// 游戏会把 `[HF]` / `[HF1]` / `[SF]` 在文本交到我们手里**之前**就换成人名，
+        /// 于是 `[HF]は挑むような…` 这样的键永远匹配不上 `心は挑むような…`。
+        /// 早期实现只支持"单个 [HF] 且后缀 ≥4 字符"，实测有 744 条译文因此完全失效
+        /// （`……[HF]。`、`[HF]と話し、[HF]の…`、`[SF]様ですね？` 全在里面）。
+        ///
+        /// 现在：token 家族（HF/SF + 可选编号）、任意个占位符、任意长度的字面段都支持。
+        /// 索引按首段前 4 字符建（首段短则退到末段后 4 字符），实测最大桶 237/114。
         /// </summary>
-        private readonly Dictionary<string, List<NameTemplate>> _templates =
+        private readonly Dictionary<string, List<NameTemplate>> _tplByHead =
             new Dictionary<string, List<NameTemplate>>(StringComparer.Ordinal);
+
+        private readonly Dictionary<string, List<NameTemplate>> _tplByTail =
+            new Dictionary<string, List<NameTemplate>>(StringComparer.Ordinal);
+
+        /// <summary>首尾字面段都短于索引宽度的模板（实测个位数），线性兜底。</summary>
+        private readonly List<NameTemplate> _tplRare = new List<NameTemplate>();
+
+        private const int IndexChars = 4;
+        private const int MinNameLength = 1;
+        private const int MaxNameLength = 16;
 
         private sealed class NameTemplate
         {
-            public string Prefix;
-            public string Suffix;
+            public string[] Segments;   // 占位符切开的字面段，数量 = 占位符数 + 1
+            public string[] Tokens;     // 原键里的占位符，按出现顺序
             public string Translation;
-            public string Token;
+            public int LiteralLength;   // 字面段总长，用于"越具体越优先"
+            public int MinLength;       // 字面段总长 + 占位符数（人名至少 1 字）
         }
+
+        [ThreadStatic] private static string[] _captureBuf;
+        [ThreadStatic] private static StringBuilder _matchBuilder;
 
         public int KeyCount { get { return _exact.Count; } }
         public int FileCount { get { return _files.Count; } }
+        /// <summary>名字模板命中次数，排障用：为 0 说明占位符那条路完全没走通。</summary>
+        public long TemplateHits { get; private set; }
         public int MalformedLines { get; private set; }
         public int DuplicateConflicts { get; private set; }
         public int NormalizedCollisions { get; private set; }
@@ -55,8 +74,11 @@ namespace Crc3d3.Zh.Core
             _exact.Clear();
             _normalized.Clear();
             _values.Clear();
-            _templates.Clear();
+            _tplByHead.Clear();
+            _tplByTail.Clear();
+            _tplRare.Clear();
             _files.Clear();
+            TemplateHits = 0;
             MalformedLines = 0;
             DuplicateConflicts = 0;
             NormalizedCollisions = 0;
@@ -142,6 +164,7 @@ namespace Crc3d3.Zh.Core
             }
 
             LoadMilliseconds = (long)(DateTime.UtcNow - started).TotalMilliseconds;
+            SortTemplates();
 
             if (DuplicateConflicts > 0 && warn != null)
                 warn("同键不同译 " + DuplicateConflicts + " 处，后加载覆盖先加载；示例: " + firstConflicts);
@@ -199,82 +222,257 @@ namespace Crc3d3.Zh.Core
             return false;
         }
 
-        /// <summary>含且仅含一个角色名占位符的键，建成通配符模板。</summary>
+        /// <summary>把含角色名占位符的键拆成模板。没有占位符的键直接返回。</summary>
         private void AddNameTemplate(string src, string dst)
         {
-            int first = IndexOfToken(src, 0);
-            if (first < 0) return;
-            int tokenLen = TokenLength(src, first);
-            if (IndexOfToken(src, first + tokenLen) >= 0) return;   // 多个占位符，留给精确匹配
+            List<string> segs;
+            List<string> tokens;
+            if (!SplitTemplate(src, out segs, out tokens)) return;
 
-            string token = src.Substring(first, tokenLen);
-            string prefix = src.Substring(0, first);
-            string suffix = src.Substring(first + tokenLen);
-            if (suffix.Length < 4) return;                          // 索引需要末 4 字符
+            int literal = 0;
+            for (int i = 0; i < segs.Count; i++) literal += segs[i].Length;
 
             var item = new NameTemplate
             {
-                Prefix = prefix,
-                Suffix = suffix,
+                Segments = segs.ToArray(),
+                Tokens = tokens.ToArray(),
                 Translation = dst,
-                Token = token
+                LiteralLength = literal,
+                MinLength = literal + tokens.Count * MinNameLength
             };
-            string bucket = suffix.Substring(suffix.Length - 4);
+
+            string head = item.Segments[0];
+            string tail = item.Segments[item.Segments.Length - 1];
+            if (head.Length >= IndexChars)
+                AddTo(_tplByHead, head.Substring(0, IndexChars), item);
+            else if (tail.Length >= IndexChars)
+                AddTo(_tplByTail, tail.Substring(tail.Length - IndexChars), item);
+            else
+                _tplRare.Add(item);
+        }
+
+        private static void AddTo(Dictionary<string, List<NameTemplate>> map, string key, NameTemplate item)
+        {
             List<NameTemplate> list;
-            if (!_templates.TryGetValue(bucket, out list))
+            if (!map.TryGetValue(key, out list))
             {
                 list = new List<NameTemplate>();
-                _templates[bucket] = list;
+                map[key] = list;
             }
             list.Add(item);
+        }
+
+        /// <summary>越具体的模板越先试：字面段越长，误命中的概率越低。</summary>
+        private void SortTemplates()
+        {
+            Comparison<NameTemplate> cmp = delegate (NameTemplate a, NameTemplate b)
+            {
+                return b.LiteralLength.CompareTo(a.LiteralLength);
+            };
+            foreach (var kv in _tplByHead) kv.Value.Sort(cmp);
+            foreach (var kv in _tplByTail) kv.Value.Sort(cmp);
+            _tplRare.Sort(cmp);
         }
 
         private bool TryTranslateNameTemplate(string source, out string translated)
         {
             translated = source;
-            if (source.Length < 8 || _templates.Count == 0) return false;
+            if (_tplByHead.Count == 0 && _tplByTail.Count == 0 && _tplRare.Count == 0) return false;
+            if (source.Length < 3) return false;
+            // 运行时字符串里不该还留着占位符；有就说明不是这条路，交给别的钩子
+            if (source.IndexOf('[') >= 0) return false;
 
-            List<NameTemplate> list;
-            if (!_templates.TryGetValue(source.Substring(source.Length - 4), out list)) return false;
+            List<NameTemplate> byHead = null;
+            List<NameTemplate> byTail = null;
+            if (source.Length >= IndexChars)
+            {
+                _tplByHead.TryGetValue(source.Substring(0, IndexChars), out byHead);
+                _tplByTail.TryGetValue(source.Substring(source.Length - IndexChars), out byTail);
+            }
 
+            if (TryTemplateList(byHead, source, out translated)) { TemplateHits++; return true; }
+            if (TryTemplateList(byTail, source, out translated)) { TemplateHits++; return true; }
+            if (_tplRare.Count > 0 && TryTemplateList(_tplRare, source, out translated))
+            {
+                TemplateHits++;
+                return true;
+            }
+
+            translated = source;
+            return false;
+        }
+
+        private static bool TryTemplateList(List<NameTemplate> list, string source, out string translated)
+        {
+            translated = null;
+            if (list == null || list.Count == 0) return false;
             for (int i = 0; i < list.Count; i++)
             {
-                var t = list[i];
-                if (source.Length <= t.Prefix.Length + t.Suffix.Length) continue;
-                if (source.Length > t.Prefix.Length + t.Suffix.Length + 40) continue;   // 人名不会太长
-                if (!source.StartsWith(t.Prefix, StringComparison.Ordinal)) continue;
-                if (!source.EndsWith(t.Suffix, StringComparison.Ordinal)) continue;
-
-                string name = source.Substring(
-                    t.Prefix.Length, source.Length - t.Prefix.Length - t.Suffix.Length);
-                if (name.Length == 0) continue;
-
-                translated = t.Translation.Replace(t.Token, name);
-                return true;
+                string hit;
+                if (TryMatch(list[i], source, out hit))
+                {
+                    translated = hit;
+                    return true;
+                }
             }
             return false;
         }
 
-        private static int IndexOfToken(string s, int from)
+        private static bool TryMatch(NameTemplate t, string source, out string translated)
         {
-            for (int i = from; i + 3 < s.Length; i++)
+            translated = null;
+            string[] segs = t.Segments;
+            if (source.Length < t.MinLength) return false;
+            if (!source.StartsWith(segs[0], StringComparison.Ordinal)) return false;
+
+            int slots = segs.Length - 1;
+            string[] caps = _captureBuf;
+            if (caps == null || caps.Length < slots)
             {
-                if (s[i] != '[') continue;
-                if (s[i + 1] == 'H' && s[i + 2] == 'F')
-                {
-                    int j = i + 3;
-                    while (j < s.Length && s[j] >= '0' && s[j] <= '9') j++;
-                    if (j < s.Length && s[j] == ']') return i;
-                }
+                caps = new string[Math.Max(slots, 4)];
+                _captureBuf = caps;
             }
-            return -1;
+
+            int pos = segs[0].Length;
+            for (int i = 1; i < segs.Length - 1; i++)
+            {
+                int idx = source.IndexOf(segs[i], pos, StringComparison.Ordinal);
+                if (idx < 0) return false;
+                string cap = source.Substring(pos, idx - pos);
+                if (!IsPlausibleName(cap)) return false;
+                caps[i - 1] = cap;
+                pos = idx + segs[i].Length;
+            }
+
+            string last = segs[segs.Length - 1];
+            if (!source.EndsWith(last, StringComparison.Ordinal)) return false;
+            int endStart = source.Length - last.Length;
+            if (endStart < pos) return false;
+            string tailCap = source.Substring(pos, endStart - pos);
+            if (!IsPlausibleName(tailCap)) return false;
+            caps[slots - 1] = tailCap;
+
+            translated = Backfill(t, caps, slots);
+            return translated != null;
         }
 
-        private static int TokenLength(string s, int start)
+        /// <summary>
+        /// 把捕获到的人名填回译文。优先按占位符身份对应（`[HF]`→`[HF]`、`[HF1]`→`[HF1]`），
+        /// 对不上时退化为按出现顺序填入。
+        /// </summary>
+        private static string Backfill(NameTemplate t, string[] caps, int slots)
         {
-            int j = start + 3;
-            while (j < s.Length && s[j] >= '0' && s[j] <= '9') j++;
-            return j + 1 - start;
+            string tr = t.Translation;
+            if (tr == null) return null;
+
+            StringBuilder sb = _matchBuilder;
+            if (sb == null) sb = _matchBuilder = new StringBuilder(64);
+            sb.Length = 0;
+
+            string[] tokens = t.Tokens;
+            int mask = 0;
+            int sequential = 0;
+            int p = 0;
+            while (p < tr.Length)
+            {
+                int len = TokenLengthAt(tr, p);
+                if (len <= 0)
+                {
+                    sb.Append(tr[p]);
+                    p++;
+                    continue;
+                }
+
+                string token = tr.Substring(p, len);
+                string name = null;
+                if (slots <= 30)
+                {
+                    for (int j = 0; j < slots; j++)
+                    {
+                        if ((mask & (1 << j)) != 0) continue;
+                        if (j < tokens.Length && string.Equals(tokens[j], token, StringComparison.Ordinal))
+                        {
+                            name = caps[j];
+                            mask |= 1 << j;
+                            break;
+                        }
+                    }
+                }
+                if (name == null && sequential < slots) name = caps[sequential];
+
+                sb.Append(name ?? token);
+                p += len;
+                sequential++;
+            }
+            return sb.ToString();
+        }
+
+        private static bool IsPlausibleName(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return false;
+            if (s.Length < MinNameLength || s.Length > MaxNameLength) return false;
+            for (int i = 0; i < s.Length; i++)
+                if (s[i] == '[' || s[i] == ']') return false;
+            return true;
+        }
+
+        /// <summary>把键按占位符切成字面段与占位符。没有占位符时返回 false。</summary>
+        private static bool SplitTemplate(string s, out List<string> segments, out List<string> tokens)
+        {
+            segments = null;
+            tokens = null;
+            var segs = new List<string>(3);
+            var toks = new List<string>(2);
+            int last = 0;
+            int i = 0;
+            while (i < s.Length)
+            {
+                int len = TokenLengthAt(s, i);
+                if (len > 0)
+                {
+                    segs.Add(s.Substring(last, i - last));
+                    toks.Add(s.Substring(i, len));
+                    i += len;
+                    last = i;
+                    continue;
+                }
+                i++;
+            }
+            if (toks.Count == 0) return false;
+            segs.Add(s.Substring(last));
+            segments = segs;
+            tokens = toks;
+            return true;
+        }
+
+        /// <summary>
+        /// s[i] 起若是角色名占位符，返回其长度（含方括号），否则返回 0。
+        ///
+        /// 引擎（`AdvSystem.Utility.ReplaceCharaName`）实际支持 5 个：
+        ///   [HF]  女仆的 callName（按 CallNameType 取 名/姓/昵称）
+        ///   [HL]  女仆的姓
+        ///   [HLF] 女仆全名（姓 + 空格 + 名）
+        ///   [HN]  女仆昵称
+        ///   [SF]  玩家的 callName（同样按 CallNameType 三选一）
+        /// 每个都可带数字后缀（[HF1]、[HF6]），由爪机小游戏等入口动态生成。
+        /// 本作剧本正文只用到 [HF]/[HF1]/[HF3]/[SF]，其余三个纯属兼容。
+        /// </summary>
+        private static readonly string[] NameTokens = { "HLF", "HF", "HL", "HN", "SF" };
+
+        private static int TokenLengthAt(string s, int i)
+        {
+            if (s == null || i + 2 >= s.Length || s[i] != '[') return 0;
+            for (int t = 0; t < NameTokens.Length; t++)
+            {
+                string tok = NameTokens[t];
+                int body = i + 1 + tok.Length;
+                if (body >= s.Length) continue;
+                if (string.CompareOrdinal(s, i + 1, tok, 0, tok.Length) != 0) continue;
+                int j = body;
+                while (j < s.Length && s[j] >= '0' && s[j] <= '9') j++;
+                if (j < s.Length && s[j] == ']') return j + 1 - i;
+            }
+            return 0;
         }
 
         private static string RebuildWithPadding(string source, string hit)

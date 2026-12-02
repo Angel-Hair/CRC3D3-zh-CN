@@ -26,10 +26,12 @@ namespace Crc3d3.Zh.Core
         {
             return string.Format(CultureInfo.InvariantCulture,
                 "catalog {0} keys / {1} files / {2} malformed / {3} dup-conflict / {4} norm-collision in {5} ms; " +
-                "lookups {6}, ui-hits {7}, kag-lines {8}, anim-lines {9}, dumped {10}, suppressed {11}, depth-skips {12}",
+                "lookups {6}, ui-hits {7}, kag-lines {8}, anim-lines {9}, name-tpl-hits {10}, " +
+                "dumped {11}, suppressed {12}, depth-skips {13}",
                 catalog.KeyCount, catalog.FileCount, catalog.MalformedLines,
                 catalog.DuplicateConflicts, catalog.NormalizedCollisions, catalog.LoadMilliseconds,
-                Lookups, UiHits, KagLines, AnimLines, Dumped, Suppressed, DepthSkips);
+                Lookups, UiHits, KagLines, AnimLines, catalog.TemplateHits,
+                Dumped, Suppressed, DepthSkips);
         }
 
         public void WriteJson(string pluginDir, TranslationCatalog catalog, string version, bool enabled)
@@ -53,6 +55,7 @@ namespace Crc3d3.Zh.Core
                 Append(sb, "lookups", Lookups.ToString(CultureInfo.InvariantCulture)).Append(',');
                 Append(sb, "uiHits", UiHits.ToString(CultureInfo.InvariantCulture)).Append(',');
                 Append(sb, "kagHits", KagLines.ToString(CultureInfo.InvariantCulture)).Append(',');
+                Append(sb, "tplHits", catalog.TemplateHits.ToString(CultureInfo.InvariantCulture)).Append(',');
                 Append(sb, "animHits", AnimLines.ToString(CultureInfo.InvariantCulture)).Append(',');
                 Append(sb, "replacements", Replacements.ToString(CultureInfo.InvariantCulture)).Append(',');
                 Append(sb, "depthSkips", DepthSkips.ToString(CultureInfo.InvariantCulture)).Append(',');

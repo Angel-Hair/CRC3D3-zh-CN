@@ -48,12 +48,89 @@ internal static class Program
         TestJsonl();
         TestNormalize();
         TestCatalog();
+        TestNameTemplateGeneral();
+        TestTemplatePrefix();
         TestDumpSink();
         TestDiagnostics();
 
         Console.WriteLine();
         Console.WriteLine("passed " + _passed + ", failed " + _failed);
         Environment.Exit(_failed == 0 ? 0 : 1);
+    }
+
+    /// <summary>
+    /// 人名占位符模板的泛化：句末占位符、多占位符、[SF]、[HF1]。
+    /// 这几类以前全部匹配不上，实机表现为"说话人是中文、对白是日文"。
+    /// </summary>
+    private static void TestNameTemplateGeneral()
+    {
+        string dir = TempDir();
+        File.WriteAllLines(Path.Combine(dir, "10-names.jsonl"), new[]
+        {
+            "{\"original\":\"まだまだ半人前のメイド、[HF]。\",\"text\":\"还是个半吊子女仆的[HF]。\"}",
+            "{\"original\":\"手強いな、[HF]は。\",\"text\":\"[HF]真是难对付啊。\"}",
+            "{\"original\":\"[HF]と話し、[HF]の事を知る事ができた。\",\"text\":\"我和[HF]说了话，也了解了[HF]的事。\"}",
+            "{\"original\":\"こんにちは、[SF]様ですね？\",\"text\":\"您好，是[SF]大人吧？\"}",
+            "{\"original\":\"ああ、頼むよ。それにしても、[HF]は[HF1]のことをよく見てるようだね。\",\"text\":\"啊，拜托了。话说回来，[HF]好像很照顾[HF1]呢。\"}",
+            "{\"original\":\"[HL]さんは[HF]の上司だ。\",\"text\":\"[HL]小姐是[HF]的上司。\"}",
+            "{\"original\":\"[HLF]がこちらを見ている。\",\"text\":\"[HLF]正看着这边。\"}",
+            "{\"original\":\"おかえりなさい、[HN]。\",\"text\":\"欢迎回来，[HN]。\"}",
+        }, new UTF8Encoding(false));
+
+        var tpl = new TranslationCatalog();
+        Check(tpl.Load(dir, null) == null, "names: load ok");
+
+        string t;
+        Check(tpl.TryTranslate("まだまだ半人前のメイド、音々。", out t), "names: placeholder at end");
+        Eq("还是个半吊子女仆的音々。", t, "names: value at end");
+
+        Check(tpl.TryTranslate("手強いな、心は。", out t), "names: short suffix (は。)");
+        Eq("心真是难对付啊。", t, "names: value short suffix");
+
+        Check(tpl.TryTranslate("乃亜と話し、乃亜の事を知る事ができた。", out t), "names: two placeholders");
+        Eq("我和乃亜说了话，也了解了乃亜的事。", t, "names: value two placeholders");
+
+        Check(tpl.TryTranslate("こんにちは、無常様ですね？", out t), "names: [SF] token");
+        Eq("您好，是無常大人吧？", t, "names: value [SF]");
+
+        Check(tpl.TryTranslate("ああ、頼むよ。それにしても、心は音々のことをよく見てるようだね。", out t),
+            "names: [HF] + [HF1] mixed");
+        Eq("啊，拜托了。话说回来，心好像很照顾音々呢。", t, "names: value mixed tokens");
+
+        // 引擎另外三种：姓 / 全名（带空格）/ 昵称。本作剧本没用到，纯兼容
+        Check(tpl.TryTranslate("田中さんは心の上司だ。", out t), "names: [HL] surname");
+        Eq("田中小姐是心的上司。", t, "names: value [HL]");
+
+        Check(tpl.TryTranslate("田中 心がこちらを見ている。", out t), "names: [HLF] full name with space");
+        Eq("田中 心正看着这边。", t, "names: value [HLF]");
+
+        Check(tpl.TryTranslate("おかえりなさい、にゃん。", out t), "names: [HN] nickname");
+        Eq("欢迎回来，にゃん。", t, "names: value [HN]");
+
+        // 反例：结尾对不上、人名过长
+        Check(!tpl.TryTranslate("手強いな、心は", out t), "names: missing trailing 。 must miss");
+        Check(!tpl.TryTranslate("まだまだ半人前のメイド、" + new string('あ', 30) + "。", out t),
+            "names: overlong name must miss");
+
+        Check(tpl.TemplateHits > 0, "names: template hit counter");
+        tpl.Clear();
+        Directory.Delete(dir, true);
+    }
+
+    /// <summary>dump 的逐字帧抑制：译文带占位符时要当通配符比前缀。</summary>
+    private static void TestTemplatePrefix()
+    {
+        const string tpl = "[HF]は挑むような眼差しを向けていた。";
+
+        // 只有「人名」时无法确认边界，保守不抑制（最多漏一帧单字，不会掩盖真实缺口）
+        Check(!TextKey.IsTemplatePrefix("心", tpl), "tpl-prefix: bare name not confirmed");
+        Check(TextKey.IsTemplatePrefix("心は", tpl), "tpl-prefix: name + literal");
+        Check(TextKey.IsTemplatePrefix("心は挑", tpl), "tpl-prefix: mid literal");
+        Check(TextKey.IsTemplatePrefix("名前は挑む", tpl), "tpl-prefix: multi-char name");
+        Check(!TextKey.IsTemplatePrefix("心が", tpl), "tpl-prefix: wrong literal");
+        Check(!TextKey.IsTemplatePrefix("心は挑むような眼差しを向けていた。余計", tpl),
+            "tpl-prefix: longer than template");
+        Check(TextKey.IsTemplatePrefix("心展開", "心展開"), "tpl-prefix: no placeholder falls back");
     }
 
     private static void TestJsonl()
@@ -176,8 +253,9 @@ internal static class Program
 
         Check(!tpl.TryTranslate("全く別の文章です。", out translated), "name template miss");
 
-        // 含两个占位符的键不建模板，避免张冠李戴
-        Check(!tpl.TryTranslate("心と心の二人", out translated), "two-placeholder key not templated");
+        // 含两个占位符的键现在也建模板：旧实现整条跳过，`[HF]と話し、[HF]の…` 永远不翻
+        Check(tpl.TryTranslate("心と心の二人", out translated), "two-placeholder key templated");
+        Eq("心与心两人", translated, "two-placeholder value");
 
         tpl.Clear();
         Directory.Delete(tplDir, true);

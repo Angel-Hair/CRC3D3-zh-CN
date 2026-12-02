@@ -56,8 +56,11 @@ namespace Crc3d3.Zh.Core
             if (!TextKey.ContainsNonAscii(source)) return;
             if (knownValue) return;
 
+            // 逐字帧抑制：译文里带 `[HF]` 时，运行时发出的是"人名已替换"的前缀，
+            // 普通前缀比较对不上，必须按模板（占位符当通配符）比。
             if (SuppressDialogueFrames && _currentLine != null
-                && TextKey.IsPrefix(source, _currentLine))
+                && (TextKey.IsPrefix(source, _currentLine)
+                    || TextKey.IsTemplatePrefix(source, _currentLine)))
             {
                 SuppressedCount++;
                 return;
