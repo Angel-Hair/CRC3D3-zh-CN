@@ -63,7 +63,7 @@ python -m pytest tests\test_l10n.py -q
 build\build.ps1
 ```
 
-**两条铁律，违反会退化成"只有标题画面是中文"**：
+**注意事项**：
 
 1. `BepInEx.cfg` 的 `HideManagerGameObject` 必须为 `true`
 2. 插件 `OnDestroy` 里绝不能调 `UnpatchSelf()`
