@@ -88,7 +88,7 @@ Crc3d3ChineseFont.dll
 | 位置 | 作用 |
 |---|---|
 | 字体资产初始化 | 最可靠的字体注入时机：任何文本渲染前必然执行 |
-| `KagScript.GetText` | 剧情对白主入口 |
+| `KagScript.GetText` | 剧情对白主入口（全程序集只有两处调用：`ADVKagManager.TagHitRet` 与 1.3 起的 `YotogiKagManager.TagHitRet`，后者负责浪漫情境玩法，同一个钩子即可覆盖） |
 | `Utility.ReplaceCharaName` | **人名替换之前**。恋爱场景旁白与选项走别的入口，到 TMP 时 `[HF]` 已变成人名，与译文表的键对不上；在替换前拦住才能命中 |
 | `TextAnimation.StartAnimation` | 打字机兜底，避免开头闪一帧日文 |
 | TMP 各文本入口 | 界面文本 |

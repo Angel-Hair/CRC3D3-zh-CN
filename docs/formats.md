@@ -38,12 +38,13 @@ KISS 这套引擎的容器都是自有格式，下面是本作上实测确认的
 
 ## `csv.aba` —— 数据表
 
-`GameData/assets/csv.aba` 里是 80 个 TextAsset，两套体系：
+`GameData/assets/csv.aba` 里是 86 个 TextAsset（1.3.1 实测），两套体系：
 
 | 扩展名 | 个数 | 内容 |
 |---|---|---|
-| `.neimp` | 70 | 数据表本体，MessagePack |
+| `.neimp` | 72 | 数据表本体，MessagePack |
 | `.nei` | 10 | 加密 CSV，内容是 ID 列表，**没有文本**，与翻译无关 |
+| `.json` | 4 | 少量配置，无文本 |
 
 `.neimp` 外层有两种写法：
 
