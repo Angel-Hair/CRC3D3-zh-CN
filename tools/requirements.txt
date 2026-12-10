@@ -2,4 +2,5 @@ UnityPy>=1.20
 lz4
 brotli
 fonttools
+Pillow
 TypeTreeGeneratorAPI

@@ -16,7 +16,7 @@ pip install -r tools\requirements.txt      # UnityPy、lz4、fontTools、TypeTre
 之后所有命令都不用带路径；随时用 `python tools\l10n.py doctor` 自检。
 产物在 `dist/`，可直接覆盖到游戏根目录测试。
 
-## 三种工作
+## 四类工作
 
 ### 一、补译文
 
@@ -49,22 +49,36 @@ python tools\l10n.py script extract --only-missing   # 剧本对白 + 右侧弹�
 
 **大批量翻译建议用子代理并行**，经验见 `docs/SUBAGENT-PLAYBOOK.md`。
 
-### 二、修插件
+### 二、收嵌字图
+
+画在贴图里的界面文字走另一条线，细节见 `docs/ui-textures.md`。收到嵌字图后：
+
+```powershell
+python tools\l10n.py textures check --src <交付目录>   # 先看尺寸/命名/缺哪些
+python tools\l10n.py textures build --src <交付目录>   # 生成发货 zip
+python tools\l10n.py textures deploy                   # 解到 dist
+```
+
+三条约定：文件名用清单里的名字；**尺寸以 `textures/ui-textures-manifest.tsv` 为准**
+（1.3.1 的 `list.tsv` 已过时，别照它拉伸）；与原图逐像素相同的一律视为「未改动」，不入包。
+
+### 三、修插件
 
 `src/` 分层：
 
 | 目录 | 职责 |
 |---|---|
-| `Plugin/` | 两个 BepInPlugin、配置、`PluginHost` |
-| `Core/` | 译文目录、JSONL、归一化、dump、统计（纯 .NET，有单测） |
+| `Plugin/` | 三个 BepInPlugin（字体 / 文本 / 贴图）、配置、`PluginHost` |
+| `Core/` | 译文目录、JSONL、归一化、sprite 名解析、dump、统计（纯 .NET，有单测） |
 | `Fonts/` | donor 字体、fallback 注入、预热、刷新 |
-| `Hooks/` | TMP、字体资产、`KagScript.GetText`、`TextAnimation`、周期驱动 |
+| `Hooks/` | TMP、字体资产、KAG 对白、打字机、Image 贴图、周期驱动 |
+| `Sprites/` | 贴图加载、Synthetic Sprite 构造、缓存与统计 |
 
 改完跑：
 
 ```
 dotnet run --project tests\Crc3d3.Tests.csproj -c Release
-python -m pytest tests\test_l10n.py -q
+python -m pytest tests -q
 build\build.ps1
 ```
 
@@ -72,22 +86,24 @@ build\build.ps1
 
 1. `BepInEx.cfg` 的 `HideManagerGameObject` 必须为 `true`
 2. 插件 `OnDestroy` 里绝不能调 `UnpatchSelf()`
+3. 贴图替换只换纹理、照抄原 Sprite 的 rect/pivot/PPU/border；尺寸对不上宁可不换，不能拉伸
 
 原因与排障见 `docs/architecture.md` 的「两条运行时约束」。
 
 CI 里没有游戏文件，编不了 DLL，所以 `dist/` 里的编译产物是**随仓库提交**的。
 改过 `src/` 必须重新构建并一起提交，`python build/package.py --verify-source` 会校验。
 
-### 三、补文档
+### 四、补文档
 
 `docs/` 下的格式分析、字体机制都来自实际逆向。发现新东西请更新对应文档：
 
 | 文件 | 内容 |
 |---|---|
-| `architecture.md` | 运行原理：两条文本链路、钩子、两条运行时约束、失败模式 |
+| `architecture.md` | 运行原理：三条链路、钩子、两条运行时约束、失败模式 |
 | `formats.md` | `script.arc` / `csv.aba` / `data.unity3d` / `language.aba` 的结构与取舍 |
-| `workflow.md` | 三类文本来源 → 译文 → 校验发布的完整流程 |
+| `workflow.md` | 文本与贴图两条产线的完整流程 |
 | `font.md` | 方框成因与 donor 字体方案 |
+| `ui-textures.md` | 界面贴图：清单、校验、运行时替换与性能 |
 | `SUBAGENT-PLAYBOOK.md` | 大批量翻译的多级子代理编排经验 |
 
 ## 游戏更新后要做什么
@@ -100,15 +116,17 @@ python tools\l10n.py csv export
 python tools\l10n.py script extract --only-missing --batch-size 360
 python tools\l10n.py ui export
 python tools\l10n.py code strings --missing
+python tools\l10n.py textures manifest      # 重扫 sprite 名与尺寸
 ```
 
 `--only-missing` / `--missing` 会跳过已有译文，只切出增量。
 
-升级后还要确认两件事：
+升级后还要确认三件事：
 
 - 钩子点是否还在：`GameMain.Update`、`KagScript.GetText`、
-  `AdvSystem.TextAnimation.StartAnimation`、`TMP_Text.set_text`。改名了就得改插件。
+  `AdvSystem.TextAnimation.StartAnimation`、`TMP_Text.set_text`、`Image.OnEnable`。改名了就得改插件。
 - `HideManagerGameObject` 是否仍为 `true`（升级包不动它，但重装 BepInEx 会重置）。
+- 贴图尺寸有没有变：`textures manifest` 重扫后跑 `textures check`，尺寸对不上的图会列出来，需要重新嵌。
 
 ## 术语规则（重要）
 
@@ -125,6 +143,7 @@ python tools\l10n.py code strings --missing
 - `python tools\l10n.py verify` 通过
 - `python tools\l10n.py terms check` 通过
 - `python tools\l10n.py charset check` 通过（新增译文用字已预热）
+- `python tools\l10n.py textures report` 通过（发货包与清单一致）
 - `python build\package.py --verify-source` 通过（DLL 与源码一致）
 - 未提交任何游戏文件、字体、提取资源（`.gitignore` 已覆盖，但请勿强推）
 - 新增术语已写入术语表

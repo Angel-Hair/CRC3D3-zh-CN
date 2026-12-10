@@ -15,31 +15,28 @@
 |---|---|---|
 | 剧情对白 | 完成 | 去重 70,333 条，可显示文本已全部汉化（另剩 279 条玩法菜单装饰分隔行未译） |
 | 系统消息 | 完成 | 右下角弹窗（任务/约会完成/相册解锁/食谱获得/教程条目）164 条，0.3 起新增 |
-| 界面文本 | 80%左右 | 这游戏有部分UI文字用的贴图，这部分尚需嵌字汉化 |
+| 界面文本 | 完成 | 预制体静态文字与程序集硬编码文案已覆盖 |
+| 界面贴图 | **进行中** | 烘焙在贴图里的文字：477 张目标中 196 张已嵌字并运行时替换，107 张等投稿，174 张英文/LOGO 无需处理 |
 | 数据表文案 | 完成 | 商品名、地点、事件、SNS 正文、约会路线等 4,571 条 |
 | 角色编辑器 | **尚在开发中** | 语言表 6,867 条中译了 4,175 条，剩余为服饰长说明 |
 
-## 界面贴图待嵌字（需要帮忙）
+## 界面贴图（进行中，仍需嵌字）
 
-游戏里有相当一部分界面文案**是画在贴图里的**，不走文本系统——按钮、页签、小标题这些，要汉化只能改图。
+游戏里有相当一部分界面文案**画在贴图里**，不走文本系统——按钮、页签、小标题这些，只能改图。插件 0.4 起支持运行时替换：把同名 PNG 放进 `BepInEx/plugins/Crc3d3ChineseFont/textures/`，游戏里对应的 Image 就会换成它。
 
-我已经把所有带文字的贴图导出来(500张)，放在仓库的 `textures/ui-textures.zip`：
+目前还差 **107 张**（romsys / shop / status / start / shot / sns 几类）。要帮忙嵌字的话：
+
+- 用 `textures/ui-textures.zip` 里的原图（1.3.1）当底稿，**尺寸以 `textures/ui-textures-manifest.tsv` 为准**——1.3.7 改过一批 sprite 的尺寸，照旧 `list.tsv` 拉伸会变形
+- 保留 alpha 与原有的描边/发光/渐变；文件名用清单里的名字
+- 改好的图打包提 Issue，或 PR 到本仓库；`textures/ui-textures-status.tsv` 里能看到每张的状态
+
+维护侧的命令：
 
 ```
-textures/ui-textures.zip
-└─ crc3d3-zh-ui-textures/
-   ├─ textures/<sprite名>.png    原始尺寸，保留透明通道
-   ├─ README.txt                 嵌字要求
-   └─ list.tsv                   清单（名字 / 尺寸）
+python tools\l10n.py textures check --src <交付目录>    # 校验尺寸 / 命名 / 缺哪些
+python tools\l10n.py textures build --src <交付目录>    # 生成 textures/ui-textures-zh.zip
+python tools\l10n.py textures report                    # 覆盖率与发货包一致性（CI 也跑）
 ```
-
-由于500张的工作量太大了，**希望有心人能够帮忙嵌字**：
-
-- 尺寸与原图完全一致，保留 alpha
-- 保留原有描边/发光/渐变，风格保持一致
-- **文件名不要改**——插件按文件名替换
-
-改好的图打包提 Issue，或 PR 到本仓库。这部分目前**尚未实现运行时替换**，收到图之后会一并加上。
 
 ## 安装
 
@@ -60,7 +57,8 @@ BepInEx/
       ├─ Crc3d3ChineseFont.dll
       ├─ crc3d3.charset.txt
       ├─ build-info.json
-      └─ translations/zh-CN/*.jsonl
+      ├─ translations/zh-CN/*.jsonl
+      └─ textures/*.png
 ```
 
 **第三步：必要配置（必须）**
@@ -85,9 +83,13 @@ BepInEx/
 [Info   :CRC3D3 Chinese Text Replace] TMP hooks installed: 19
 [Info   :CRC3D3 Chinese Text Replace] KAG hook installed: KagScript.GetText
 [Info   :CRC3D3 Chinese Text Replace] periodic driver installed: 2 point(s)
+[Info   :CRC3D3 Chinese UI Sprites] sprite patch active: 196 file(s) in textures
+[Info   :CRC3D3 Chinese UI Sprites] sprite preload done: 179 file(s), 7.5 MB, 87 ms
+[Info   :CRC3D3 Chinese UI Sprites] sprite hooks installed: 4
 ```
 
-`font patch active` 决定中文是否出方框，`KAG hook installed` 决定剧情是否变中文。
+`font patch active` 决定中文是否出方框，`KAG hook installed` 决定剧情是否变中文，
+`sprite patch active` 决定画在贴图里的界面文字是否变成中文。
 
 ## 卸载
 
@@ -109,6 +111,14 @@ BepInEx/
 未命中的原文会累积到 `BepInEx/plugins/Crc3d3ChineseFont/dump/untranslated.txt`，
 连同 `dump/stats.json` 一起提 Issue 即可。
 
+**界面贴图还是日文**
+先看日志有没有 `sprite patch active`。有的话多半是这张图还没人嵌（`textures/ui-textures-status.tsv` 里状态不是 shipped），
+或者 `textures/` 目录没跟着 DLL 一起装上。装完后可对照 `sprite-hits` 计数确认。
+
+**打开某些界面会顿一下**
+整屏大图的汉化首次显示要解码，大概 10~30 ms。嫌明显可把 `crc3d3.uisprites.cfg` 的
+`PreloadMaxPixels` 调大（会多占显存），或把 `Preload` 关掉。
+
 **角色编辑器没有完全汉化**
 角色编辑器汉化仍在开发中
 
@@ -116,9 +126,10 @@ BepInEx/
 
 | 目录 | 内容 |
 |---|---|
-| `src/` | 插件源码（分层：Plugin / Core / Fonts / Hooks） |
+| `src/` | 插件源码（分层：Plugin / Core / Fonts / Hooks / Sprites） |
 | `translations/` | 译文与术语表 |
 | `tools/` | 统一 CLI（`l10n.py`）与 IL 查看器 |
+| `textures/` | 界面贴图：协作母版、1.3.7 清单、状态表、发货包 |
 | `docs/` | 技术文档 |
 | `dist/` | 安装脚本与编译产物（DLL 入库，CI 无游戏编不了） |
 | `build/` | 构建与打包脚本 |
@@ -138,6 +149,7 @@ build\build.ps1 -Pack                                    # 额外生成 crc3d3-z
 - 游戏路径查找顺序：`-GameDir` → 环境变量 `CRC3D3_GAME_DIR` → 仓库根 `.gamepath` → `game\` → 同级目录。
 - `python tools\l10n.py doctor` 可随时自检游戏目录与依赖。
 - 产物在 `dist/`，可直接覆盖到游戏根目录测试。改了 `src/` 必须重新构建并提交 `dist/` 里的 DLL。
+- 构建会调用 `textures deploy`，把 `textures/ui-textures-zh.zip` 解到 `dist/` 的插件目录；换一批嵌字图后重跑即可。
 - 中间产物占用变大时用 `build\clean.ps1` 清理（默认只清发行暂存，`-Gen` 连提取结果一起删）。
 
 ## 参与
@@ -148,6 +160,7 @@ build\build.ps1 -Pack                                    # 额外生成 crc3d3-z
 
 代码与文档以 MIT 发布，详见 `LICENSE`。游戏本体及相关资源的权利归 KISS 所有。
 
-仓库内唯一包含的游戏资源是 `textures/ui-textures.zip` 里那 500 张界面贴图——它们无法通过文本系统替换，
-只能改图，放在这里仅用于嵌字协作，请勿用于其它用途或单独再分发。除此之外不含任何游戏文件。
+仓库内的游戏资源只有 `textures/` 下两组界面贴图：`ui-textures.zip`（1.3.1 原图，嵌字母版）与
+`ui-textures-zh.zip`（已嵌字的替换图）。它们不走文本系统，只能改图，放在这里仅用于汉化协作，
+请勿用于其它用途或单独再分发。除此之外不含任何游戏文件。
 第三方组件声明见 `THIRD-PARTY-NOTICES.md`。

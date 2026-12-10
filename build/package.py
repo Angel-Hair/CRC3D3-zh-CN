@@ -20,6 +20,7 @@ DIST = os.path.join(ROOT, 'dist')
 PLUGIN_REL = os.path.join('BepInEx', 'plugins', 'Crc3d3ChineseFont')
 TRANS_REL = os.path.join('translations', 'zh-CN')
 PLUGIN_INFO = os.path.join(ROOT, 'src', 'Plugin', 'PluginInfo.cs')
+TEXTURES_ZIP = os.path.join(ROOT, 'textures', 'ui-textures-zh.zip')
 
 
 def read_version():
@@ -83,6 +84,24 @@ def verify_source():
     return 0
 
 
+def stage_textures(plugin_dir):
+    """把界面贴图发货包解进发行包；没有发货包时只发文本/字体补丁。"""
+    if not os.path.exists(TEXTURES_ZIP):
+        print('warn: 没有 textures/ui-textures-zh.zip，发行包不含界面贴图')
+        return 0
+    dst = os.path.join(plugin_dir, 'textures')
+    os.makedirs(dst, exist_ok=True)
+    n = 0
+    with zipfile.ZipFile(TEXTURES_ZIP) as z:
+        for info in z.infolist():
+            if info.filename.startswith('textures/') and info.filename.endswith('.png'):
+                with open(os.path.join(dst, os.path.basename(info.filename)), 'wb') as f:
+                    f.write(z.read(info))
+                n += 1
+    print(f'staged {n} texture file(s) -> {dst}')
+    return n
+
+
 def stage_files(version, stage):
     if os.path.exists(stage):
         shutil.rmtree(stage)
@@ -101,6 +120,8 @@ def stage_files(version, stage):
         raise SystemExit('没有译文可打包：' + trans_src)
     for f in files:
         shutil.copy2(os.path.join(trans_src, f), os.path.join(plugin_dir, TRANS_REL, f))
+
+    stage_textures(plugin_dir)
 
     for name in ('install.ps1', 'uninstall.ps1'):
         shutil.copy2(os.path.join(DIST, name), os.path.join(stage, name))

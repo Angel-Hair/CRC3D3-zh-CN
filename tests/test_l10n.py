@@ -10,7 +10,7 @@ import unittest
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(REPO, 'tools'))
 
-from l10n_lib import catalog, csvtables, dump, paths, script, verify  # noqa: E402
+from l10n_lib import catalog, csvtables, dump, paths, script, uitextures, verify  # noqa: E402
 
 WORK = os.path.join(REPO, '.tmp', 'py-tests')
 
@@ -216,6 +216,41 @@ class TestScriptHelpers(unittest.TestCase):
             self.assertEqual(script.default_arc(game), arc)
             with self.assertRaises(SystemExit):
                 script.default_arc(os.path.dirname(tmp))
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+
+class TestTextureNames(unittest.TestCase):
+    """贴图清单与文件名：空格、gacha 改名、_编号 重复项、PNG 头读取。"""
+
+    def test_normalize_and_canonical(self):
+        self.assertEqual(uitextures.normalize('sns_button_check 1'), 'sns_button_check_1')
+        self.assertEqual(uitextures.normalize('  nw_ok  '), 'nw_ok')
+        self.assertEqual(uitextures.canonical('gacha_button_back'), 'capsuletoy_button_back')
+        self.assertEqual(uitextures.canonical('nw_ok'), 'nw_ok')
+
+    def test_candidates_order(self):
+        self.assertEqual(uitextures._candidates('gacha_button_back'),
+                         ['gacha_button_back', 'capsuletoy_button_back'])
+        self.assertEqual(uitextures._candidates('photo_data_title_load_9219'),
+                         ['photo_data_title_load_9219', 'photo_data_title_load'])
+        self.assertEqual(uitextures._candidates('capsuletoy_button_prize'),
+                         ['capsuletoy_button_prize'])
+
+    def test_png_size_from_header(self):
+        import struct
+        data = (b'\x89PNG\r\n\x1a\n' + b'\x00\x00\x00\rIHDR'
+                + struct.pack('>II', 640, 480) + b'\x08\x06\x00\x00\x00')
+        self.assertEqual(uitextures._png_size_bytes(data), (640, 480))
+        self.assertEqual(uitextures._png_size_bytes(b'not a png'), (0, 0))
+
+        tmp = tempfile.mkdtemp(prefix='crc3d3-png-')
+        try:
+            path = os.path.join(tmp, 'a.png')
+            with open(path, 'wb') as f:
+                f.write(data)
+            self.assertEqual(uitextures.png_size(path), (640, 480))
+            self.assertEqual(uitextures.png_size(os.path.join(tmp, 'none.png')), (0, 0))
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
 

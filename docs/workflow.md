@@ -52,7 +52,23 @@ MonoBehaviour 的类型树，必须用游戏自带的 Managed 程序集反向重
 （`CRC.UI.*`、`*Menu*`、`*Panel*`、`*Window*`、`AdvSystem.*` 等），通常从一两千条缩到一两百条。
 `build/gen/code_context.tsv` 提供"字面量 ← 类型/方法"的映射。
 
-## 二、运行时收集（只用于离线拿不到的）
+## 二、界面贴图（不是文本）
+
+画在贴图里的文字走另一条产线，命令都在 `textures` 下：
+
+```
+python tools\l10n.py textures manifest                  # 扫游戏资源，生成 1.3.7 清单
+python tools\l10n.py textures check --src <交付目录>     # 校验尺寸/命名，列出未交付
+python tools\l10n.py textures build --src <交付目录>     # 生成 textures/ui-textures-zh.zip
+python tools\l10n.py textures deploy                    # 解到 dist（构建时会自动跑）
+```
+
+- 母版是 `textures/ui-textures.zip`（1.3.1 原图），**尺寸基准是 manifest**，不是里面的 `list.tsv`
+- 与原图逐像素相同的一律判为「未改动」，不入包；尺寸不符的拒绝打包
+- 状态写在 `textures/ui-textures-status.tsv`：shipped / unchanged / pending
+- 运行时替换机制、性能与排障见 `docs/ui-textures.md`
+
+## 三、运行时收集（只用于离线拿不到的）
 
 少数文本是运行时拼出来的，离线源里没有。补丁会把所有没命中的原文写进
 `dump/untranslated.txt`；启动游戏、走到对应界面即可，**每个面板点开一次就够**——
@@ -69,7 +85,7 @@ python tools\l10n.py dump analyze <dump文件路径>
 
 `dump/miss-sites.txt` 记录每条未命中文本是由哪个游戏方法交进来的，用于判断是哪个界面漏了。
 
-## 三、翻译与配对
+## 四、翻译与配对
 
 译文写进 `translations/zh-CN/*.jsonl`，每行一条 `{"original":...,"text":...}`。
 按批次分文件（`ui`、`gameplay`、`script_*`、`csv_*`…），加载时按文件名排序、后加载覆盖先加载。
@@ -93,25 +109,26 @@ python tools\l10n.py script pair <批次号> --raw <译文.txt> --out <输出.js
 
 含 `[HF]` 的行按普通行翻译、占位符原样保留即可，游戏会在显示前替换成人名。
 
-## 四、校验与发布
+## 五、校验与发布
 
 ```
-python tools\l10n.py verify         # JSON/重复/假名/占位符/换行
-python tools\l10n.py terms check    # 严格术语一致性
-python tools\l10n.py charset check  # 新增用字是否已被字体预热覆盖
+python tools\l10n.py verify          # JSON/重复/假名/占位符/换行
+python tools\l10n.py terms check     # 严格术语一致性
+python tools\l10n.py charset check   # 新增用字是否已被字体预热覆盖
+python tools\l10n.py textures report # 贴图发货包与清单一致
 ```
 
 通过后：
 
 ```
-build\build.ps1 -Pack               # 编译 + 写 build-info + 打包
+build\build.ps1 -Pack               # 编译 + 部署贴图 + 写 build-info + 打包
 ```
 
 `charset gen` 会在 `charset check` 报缺字时重新生成预热字符集。
 
 大批量翻译建议用子代理并行，编排经验与质量闸门见 `docs/SUBAGENT-PLAYBOOK.md`。
 
-## 五、角色编辑器
+## 六、角色编辑器
 
 编辑器（CR EditSystem）是**独立进程**，链路与主游戏不同，需要单独处理三件事。
 

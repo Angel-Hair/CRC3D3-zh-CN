@@ -60,6 +60,9 @@ namespace Crc3d3.Zh.Plugin
 
         private void Update()
         {
+            // 兜底：驱动钩子没装上时，至少让预加载与周期扫描还能跑（Tick 内部按帧去重）
+            if (Sprites.SpriteService.Active) Sprites.SpriteService.Tick();
+
             // 周期性补扫：运行时实例化的 UI（确认框、初始设定面板等）不会经过场景加载的
             // SweepAll，也不一定触发我们挂上的 OnEnable，只能靠轮询兜底。
             if (Services.Active && Time.unscaledTime >= _nextSweep)

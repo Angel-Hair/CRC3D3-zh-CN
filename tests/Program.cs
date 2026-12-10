@@ -52,6 +52,7 @@ internal static class Program
         TestTemplatePrefix();
         TestDumpSink();
         TestDiagnostics();
+        TestSpriteNames();
 
         Console.WriteLine();
         Console.WriteLine("passed " + _passed + ", failed " + _failed);
@@ -310,6 +311,8 @@ internal static class Program
         diagnostics.Lookups = 10;
         diagnostics.UiHits = 3;
         diagnostics.KagLines = 2;
+        diagnostics.SpriteHits = 7;
+        diagnostics.SpriteSweepMsMax = 1.5f;
 
         diagnostics.WriteJson(dir, catalog, "2.0.0", true);
         string path = Path.Combine(dir, "dump", "stats.json");
@@ -317,9 +320,46 @@ internal static class Program
         string json = File.ReadAllText(path, Encoding.UTF8);
         Check(json.Contains("\"version\":\"2.0.0\""), "stats version");
         Check(json.Contains("\"kagHits\":\"2\""), "stats kag hits");
+        Check(json.Contains("\"spriteHits\":\"7\""), "stats sprite hits");
+        Check(json.Contains("\"spriteSweepMsMax\":\"1.5\""), "stats sprite sweep");
         Check(json.TrimEnd().EndsWith("}"), "stats closes");
 
         Directory.Delete(dir, true);
+    }
+
+    /// <summary>贴图文件名解析：空格、gacha 改名、导出清单的 _编号 重复项。</summary>
+    private static void TestSpriteNames()
+    {
+        Eq("sns_button_check_1", SpriteNames.Normalize("sns_button_check 1"), "sprite space to underscore");
+        Eq("plain", SpriteNames.Normalize("  plain  "), "sprite trim");
+
+        Eq("photo_data_title_load", SpriteNames.StripIndexSuffix("photo_data_title_load_9219"),
+            "sprite strip suffix");
+        Eq("abc", SpriteNames.StripIndexSuffix("abc"), "sprite no suffix");
+        Eq("a_12b", SpriteNames.StripIndexSuffix("a_12b"), "sprite suffix not at end");
+
+        Eq("capsuletoy_button_back", SpriteNames.ToggleAlias("gacha_button_back"), "alias gacha to capsule");
+        Eq("gacha_button_back", SpriteNames.ToggleAlias("capsuletoy_button_back"), "alias capsule to gacha");
+        Check(SpriteNames.ToggleAlias("nw_ok") == null, "alias none");
+
+        var files = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            { "nw_ok", "nw_ok.png" },
+            { "sns_button_check_1", "sns_button_check_1.png" },
+            { "capsuletoy_button_prize", "capsuletoy_button_prize.png" },
+            { "photo_data_title_load", "photo_data_title_load.png" },
+        };
+
+        string file;
+        Check(SpriteNames.TryResolve(files, "nw_ok", out file), "resolve exact");
+        Eq("nw_ok.png", file, "resolve exact value");
+        Check(SpriteNames.TryResolve(files, "sns_button_check 1", out file), "resolve space name");
+        Check(SpriteNames.TryResolve(files, "gacha_button_prize", out file), "resolve renamed sprite");
+        Eq("capsuletoy_button_prize.png", file, "resolve renamed value");
+        Check(SpriteNames.TryResolve(files, "photo_data_title_load_9219", out file),
+            "resolve indexed sprite");
+        Check(!SpriteNames.TryResolve(files, "missing", out file), "resolve miss");
+        Check(!SpriteNames.TryResolve(null, "nw_ok", out file), "resolve null files");
     }
 }
 

@@ -81,16 +81,19 @@ B 的关键：**`ext.data` 是一串 MessagePack int，等于各块解压后的�
 
 ### 画在贴图里的文字
 
-另有一部分界面文案是**直接烘焙进 Sprite 的**，既不在 `m_text` 也不走任何文本入口，
-插件拿不到：`素材`、`料理レシピ`、`デコレーション`、`撮影（UIなし）`、`任意テキスト`
-都是这种。典型形态是「纯色底板 + 独立透明文字层」，底板和字层是两张图，改字只需重画字层。
+另有一部分界面文案**直接烘焙进 Sprite**，既不在 `m_text` 也不走任何文本入口：
+`素材`、`料理レシピ`、`デコレーション`、`撮影（UIなし）`、`任意テキスト` 都是这种。
+1.3.1 导出时共 500 条清单项，对应 1.3.7 的 477 个真实目标。
 
-判别方式：这些串在所有文本源（译文表、`m_text`、数据表、程序集字面量）里都查不到，
-且运行时每 2 秒的全场扫描也从未记录过它们。
+实测结构（离线扫 `data.unity3d` 1,714 个 Sprite、`system.aba` 3 千余个对象）：
 
-导出全部 sprite（保留原始尺寸与 alpha）用 `tools/l10n_lib` 里同样的 UnityPy 方式即可，
-能识别的候选约 446 张，人工剔除图标后剩 500 张待嵌字，已作为发行附件
-`crc3d3-zh-ui-textures.zip` 提供。这块只能靠人工改图，见 README「界面贴图待嵌字」。
+- 全部挂在 `UnityEngine.UI.Image` 上，`type` 都是 Simple、border 都是 0，没有 `SpriteRenderer`
+- 名字不一定是合法文件名：`sns_button_check 1` 带空格；1.3.7 还把 10 个 `gacha_*` 改成 `capsuletoy_*`
+- 1.3.7 改过 30 张图的 sprite 矩形（内容没缩放，是加了透明内边距），所以旧 `list.tsv` 的尺寸不能直接用
+- 多数 Sprite 在 UI Sprite Atlas 里：`Sprite.m_RD.texture` 为空，真实图集区域要读 `SpriteAtlas.m_RenderDataMap`
+
+> 结论：**不重打包资源包**（要发 100MB+ 的游戏资源，每次更新还得重做）。插件按 sprite 名
+> 换贴图，几何照抄原 Sprite；清单与校验见 `tools/l10n_lib/uitextures.py`，方案见 `docs/ui-textures.md`。
 
 ## `language.aba` —— 角色编辑器的语言表
 

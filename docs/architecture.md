@@ -1,6 +1,6 @@
 # 插件架构与运行原理
 
-> 适用于 2.x。补丁是单个 DLL，内含两个 BepInPlugin，共用一个程序集，用户只需放一个文件。
+> 适用于 2.x。补丁是单个 DLL，内含三个 BepInPlugin，共用一个程序集，用户只需放一个文件。
 
 ## 1. 总览
 
@@ -8,18 +8,21 @@
 Crc3d3ChineseFont.dll
 ├─ FontPlugin   字体（GUID crc3d3.chinesefont）
 ├─ TextPlugin   文本（GUID crc3d3.zhtranslate）
-├─ Core/        纯 .NET：译文目录、JSONL、归一化、dump、统计
+├─ SpritePlugin 界面贴图（GUID crc3d3.uisprites）
+├─ Core/        纯 .NET：译文目录、JSONL、归一化、sprite 名解析、dump、统计
 ├─ Fonts/       donor 字体、fallback、预热、刷新
-└─ Hooks/       五组补丁：TMP、字体资产、KAG 对白、打字机、周期驱动
+├─ Sprites/     嵌字图加载、替代 Sprite 构造、缓存
+└─ Hooks/       六组补丁：TMP、字体资产、KAG 对白、打字机、Image 贴图、周期驱动
 ```
 
-三个 Harmony 实例各管一摊，**互不影响**——这一点在排障时很关键：
+四个 Harmony 实例各管一摊，**互不影响**——这一点在排障时很关键：
 
 | Harmony ID | 管什么 |
 |---|---|
 | `crc3d3.zhtranslate` | TMP 文本钩子、周期驱动 |
 | `crc3d3.kaghooks` | 剧情对白、打字机动画 |
 | `crc3d3.chinesefont` | 字体资产初始化 |
+| `crc3d3.uisprites` | Image 贴图替换 |
 
 ## 2. 两条文本链路
 
@@ -83,6 +86,13 @@ Crc3d3ChineseFont.dll
 `set_text`、`SetText` 的各个重载、`SetCharArray`、组件启用事件，外加一次全量扫描——
 预置体里的静态文本在实例化时直接渲染序列化值，不会经过设置入口。
 
+**界面贴图**：画在 PNG 里的文字既不在 `m_text` 也不走任何文本入口，只能换图。
+插件按 sprite 名把 `textures/*.png` 挂到 `Image` 上；新 Sprite 的 rect/pivot/PPU/border
+照抄原 Sprite，所以只换像素、不动布局（目标全是 `Image.type=Simple`、border=0）。
+预制体里的 sprite 同样是反序列化直接写字段，主钩子因此是 `Image.OnEnable`；
+按钮态走 `overrideSprite`，动画改属性走 `OnDidApplyAnimationProperties`。
+细节与性能数据见 `docs/ui-textures.md`。
+
 ## 3. 钩子与驱动点
 
 | 位置 | 作用 |
@@ -93,10 +103,14 @@ Crc3d3ChineseFont.dll
 | `TextAnimation.StartAnimation` | 打字机兜底，避免开头闪一帧日文 |
 | TMP 各文本入口 | 界面文本 |
 | 组件启用 + 场景全量扫描 | 预置体静态文本 |
+| `Image.OnEnable` / `set_sprite` / `set_overrideSprite` / `OnDidApplyAnimationProperties` | 界面贴图 |
 | **周期驱动** | 每 2 秒扫一次场上全部文本，兜住运行时才实例化的界面 |
 
 周期驱动挂在**游戏自己的每帧方法**上（`GameMain.Update`，备选 `TMP_UpdateManager` 的每帧回调），
 不是挂在自己的宿主对象上——原因见下一节。
+
+贴图替换默认**不做**周期扫描：实测整场扫一次 40 ms 以上，而 `Image.OnEnable` 已覆盖预制体；
+`crc3d3.uisprites.cfg` 的 `SweepInterval` 默认 0，只作排障开关。
 
 ## 4. 两条运行时约束（必须遵守）
 
@@ -165,6 +179,14 @@ BepInEx 官方排障文档记录过这个现象：游戏切场景时会把 BepIn
 | | `General/TranslateScriptDialogue` | true | 剧情对白替换 |
 | | `General/SuppressDialogueDump` | true | 抑制打字机逐字帧 |
 | | `Debug/Verbose` | false | 详细日志 |
+| `crc3d3.uisprites.cfg` | `General/Enabled` | true | 贴图总开关 |
+| | `General/TextureDir` | textures | 嵌字图目录 |
+| | `General/Preload` | true | 启动时预解码小图 |
+| | `General/PreloadMaxPixels` | 262144 | 只预加载 ≤512×512 的图 |
+| | `General/PreloadMaxMB` | 8 | 预加载显存上限 |
+| | `General/SweepInterval` | 0 | 周期兜底扫描；0 = 关闭 |
+| | `Debug/DumpSpriteNames` | false | 导出见过的 sprite 名对账 |
+| | `Debug/Verbose` | false | 详细日志 |
 
 ## 8. 失败模式
 
@@ -174,5 +196,8 @@ BepInEx 官方排障文档记录过这个现象：游戏切场景时会把 BepIn
 | 中文显示方框 | donor 未注入 | 看 `font patch active` 与 `prewarm missing=0` |
 | 剧情日文、界面中文 | 对白钩子未装 | 看日志有无 `KAG hook installed`；确认游戏版本 |
 | 对白开头闪一帧日文 | 走了打字机兜底而非主路径 | 属兜底路径，主路径不会出现 |
+| 部分界面贴图仍是日文 | 该图未嵌字，或 `textures/` 没装 | 看 `sprite patch active` 与 `textures/ui-textures-status.tsv` |
+| 贴图错位/拉伸 | 替换图尺寸与当前 sprite 不符 | 日志有 `sprite size mismatch`；按新清单重嵌，不能缩放 |
+| 打开整屏页顿一下 | 大图首次解码 | 属一次性开销；可调 `PreloadMaxPixels` |
 | dump 很大 | 这些行没有译文 | 先补译；补扫会抑制已有译文的逐字帧 |
 | 编辑器里部分文本仍是日文 | 编辑器是独立进程 | 见 `docs/workflow.md` |

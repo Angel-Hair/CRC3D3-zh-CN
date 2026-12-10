@@ -7,9 +7,28 @@
     <AssemblyName>ildump</AssemblyName>
     <RestoreSources></RestoreSources>
   </PropertyGroup>
+
+  <!--
+    游戏目录解析顺序与 src/Crc3d3Zh.csproj、tools/l10n_lib/paths.py 一致：
+      /p:GameDir=... → 环境变量 CRC3D3_GAME_DIR → 仓库根 .gamepath → <repo>\game
+    Mono.Cecil 用游戏里 BepInEx 自带的那份，不额外引入 NuGet。
+  -->
+  <PropertyGroup>
+    <RepoRoot Condition="'$(RepoRoot)' == ''">$(MSBuildThisFileDirectory)..\..</RepoRoot>
+    <GameDir Condition="'$(GameDir)' == '' and '$(CRC3D3_GAME_DIR)' != ''">$(CRC3D3_GAME_DIR)</GameDir>
+    <GameDir Condition="'$(GameDir)' == '' and Exists('$(RepoRoot)\.gamepath')">$([System.IO.File]::ReadAllText('$(RepoRoot)\.gamepath').Trim())</GameDir>
+    <GameDir Condition="'$(GameDir)' == ''">$(RepoRoot)\game</GameDir>
+    <MonoCecilPath>$(GameDir)\BepInEx\core\Mono.Cecil.dll</MonoCecilPath>
+  </PropertyGroup>
+
+  <Target Name="CheckGameDir" BeforeTargets="ResolveAssemblyReferences">
+    <Error Condition="!Exists('$(MonoCecilPath)')"
+           Text="找不到 Mono.Cecil：$(MonoCecilPath)。请用 /p:GameDir=... 指定游戏目录，或在仓库根建 .gamepath（见 README）。" />
+  </Target>
+
   <ItemGroup>
     <Reference Include="Mono.Cecil">
-      <HintPath>..\..\game\BepInEx\core\Mono.Cecil.dll</HintPath>
+      <HintPath>$(MonoCecilPath)</HintPath>
     </Reference>
   </ItemGroup>
 </Project>

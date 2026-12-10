@@ -25,6 +25,9 @@ jobs:
           python tools/l10n.py terms check
           python tools/l10n.py charset check
 
+      - name: 界面贴图清单
+        run: python tools/l10n.py textures report
+
       - name: Python 单测
         run: python -m pytest tests -q
 

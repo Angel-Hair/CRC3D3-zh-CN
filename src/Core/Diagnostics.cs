@@ -18,6 +18,16 @@ namespace Crc3d3.Zh.Core
         public long DepthSkips;
         public long SubstLines;
 
+        // 界面贴图（SpritePlugin）
+        public long SpriteFiles;
+        public long SpriteHits;
+        public long SpriteMisses;
+        public long SpriteSizeSkips;
+        public long SpriteBytes;
+        public long SpritePreloaded;
+        public float SpriteLoadMsMax;
+        public float SpriteSweepMsMax;
+
         // 由 DumpSink 提供，统计里原样带上
         public int Dumped;
         public int Suppressed;
@@ -61,7 +71,15 @@ namespace Crc3d3.Zh.Core
                 Append(sb, "depthSkips", DepthSkips.ToString(CultureInfo.InvariantCulture)).Append(',');
                 Append(sb, "substLines", SubstLines.ToString(CultureInfo.InvariantCulture)).Append(',');
                 Append(sb, "dumped", Dumped.ToString(CultureInfo.InvariantCulture)).Append(',');
-                Append(sb, "suppressed", Suppressed.ToString(CultureInfo.InvariantCulture));
+                Append(sb, "suppressed", Suppressed.ToString(CultureInfo.InvariantCulture)).Append(',');
+                Append(sb, "spriteFiles", SpriteFiles.ToString(CultureInfo.InvariantCulture)).Append(',');
+                Append(sb, "spriteHits", SpriteHits.ToString(CultureInfo.InvariantCulture)).Append(',');
+                Append(sb, "spriteMisses", SpriteMisses.ToString(CultureInfo.InvariantCulture)).Append(',');
+                Append(sb, "spriteSizeSkips", SpriteSizeSkips.ToString(CultureInfo.InvariantCulture)).Append(',');
+                Append(sb, "spriteBytes", SpriteBytes.ToString(CultureInfo.InvariantCulture)).Append(',');
+                Append(sb, "spritePreloaded", SpritePreloaded.ToString(CultureInfo.InvariantCulture)).Append(',');
+                Append(sb, "spriteLoadMsMax", SpriteLoadMsMax.ToString("0.0", CultureInfo.InvariantCulture)).Append(',');
+                Append(sb, "spriteSweepMsMax", SpriteSweepMsMax.ToString("0.0", CultureInfo.InvariantCulture));
                 sb.Append('}');
                 File.WriteAllText(Path.Combine(dir, "stats.json"), sb.ToString(), new UTF8Encoding(false));
             }

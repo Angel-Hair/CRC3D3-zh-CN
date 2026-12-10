@@ -1,4 +1,4 @@
-﻿# 构建汉化插件
+# 构建汉化插件
 #
 #   .\build\build.ps1                      自动查找游戏目录（见下）
 #   .\build\build.ps1 -GameDir D:\crc3d3   指定游戏目录
@@ -107,6 +107,10 @@ if (-not $NoBuild) {
         "/p:GameDir=$GameDir" "/p:BepInExDir=$(Join-Path $GameDir 'BepInEx')"
     if ($LASTEXITCODE -ne 0) { throw "编译失败 (exit $LASTEXITCODE)" }
 }
+
+# 界面贴图：把 textures/ui-textures-zh.zip 解到 dist（没有发货包就跳过）
+& python (Join-Path $repo 'tools\l10n.py') textures deploy
+if ($LASTEXITCODE -ne 0) { throw "贴图部署失败 (exit $LASTEXITCODE)" }
 
 # 记录源码哈希：CI 无游戏编不了 DLL，用它可以发现"改了 src 忘了提交 dist"
 & python (Join-Path $repo 'build\package.py') --write-build-info

@@ -10,6 +10,7 @@
   python tools/l10n.py script extract [script.arc] [--only-missing] [--no-tagged]
   python tools/l10n.py script pair <batch-id> [--raw 译文.txt] [--out script_074.jsonl]
   python tools/l10n.py kces export|build|verify [--pylibs DIR]
+  python tools/l10n.py textures manifest|check|build|deploy|report
 
 游戏目录不用写死，按下面的顺序自动解析（与 build/build.ps1 一致）：
   --game DIR → 环境变量 CRC3D3_GAME_DIR → 仓库根 .gamepath → game/ → 同级目录
@@ -20,7 +21,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from l10n_lib import charset, codestrings, csvtables, doctor, dump, kces, script, terms, unityui, verify  # noqa: E402
+from l10n_lib import charset, codestrings, csvtables, doctor, dump, kces, script, terms, unityui, uitextures, verify  # noqa: E402
 
 GAME_HELP = ('游戏根目录（含 "CRC 3D 3.exe"）。默认自动解析：'
              '--game → 环境变量 CRC3D3_GAME_DIR → 仓库根 .gamepath → game/ → 同级目录')
@@ -141,6 +142,20 @@ def main(argv=None):
     p_kv.add_argument('--out', default=None)
     p_kv.add_argument('--pylibs', default=None)
 
+    p_tex = sub.add_parser('textures', help='界面贴图：清单、交付校验、发货包')
+    xsub2 = p_tex.add_subparsers(dest='textures_command', required=True)
+    p_tm = xsub2.add_parser('manifest', parents=[game_opt],
+                            help='扫描游戏资源，生成 1.3.7 的 sprite 清单')
+    p_tm.add_argument('--out', default=None)
+    p_tc = xsub2.add_parser('check', help='校验志愿者交付目录')
+    p_tc.add_argument('--src', required=True)
+    p_tb = xsub2.add_parser('build', help='校验并生成发货 zip（剔除未改动/尺寸不符）')
+    p_tb.add_argument('--src', required=True)
+    p_tb.add_argument('--out', default=None)
+    p_td = xsub2.add_parser('deploy', help='把发货 zip 解到 dist 插件目录')
+    p_td.add_argument('--out', default=None)
+    xsub2.add_parser('report', help='校验发货包与清单一致（CI 用，不依赖游戏）')
+
     args = parser.parse_args(argv)
 
     if args.command == 'doctor':
@@ -205,6 +220,18 @@ def main(argv=None):
         if args.kces_command == 'build':
             return kces.build(args.mode, args.game, args.src, args.tsv, args.out, args.pylibs)
         return kces.verify(args.orig, args.new, args.tsv, args.out, args.pylibs, args.game)
+
+    if args.command == 'textures':
+        if args.textures_command == 'manifest':
+            uitextures.build_manifest(args.game)
+            return 0
+        if args.textures_command == 'check':
+            return uitextures.check(args.src)
+        if args.textures_command == 'build':
+            return uitextures.build(args.src, args.out or uitextures.SHIPPED_ZIP)
+        if args.textures_command == 'deploy':
+            return uitextures.deploy(args.out or uitextures.DIST_TEXTURES)
+        return uitextures.report()
 
     parser.print_help()
     return 1

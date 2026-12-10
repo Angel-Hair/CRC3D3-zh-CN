@@ -6,10 +6,13 @@ game/*
 *.zip
 # 待嵌字的界面贴图包（6.9 MB，单文件，已获准入库）
 !textures/ui-textures.zip
+# 已嵌字的发货包（随补丁分发）
+!textures/ui-textures-zh.zip
 
 # dist 里只提交"编译产物 + 安装脚本"（CI 无游戏文件，无法现场编译），
 # 译文与临时拷贝不入库
 dist/**/translations/
+dist/**/textures/
 dist/*.zip
 
 # 从游戏提取的中间产物 / 生成物（体积大 / 含游戏资源）

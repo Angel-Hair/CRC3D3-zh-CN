@@ -23,10 +23,10 @@ dotnet run --project tools\ildump -- <assembly> --str '\[HF'
 `code strings` 需要判断某个字面量来自 UI 类还是日志类，可用：
 
 ```powershell
-dotnet run --project tools\ildump -- 'game\CRC 3D 3_Data\Managed\Assembly-CSharp.dll' --strings-out build\gen\code_context.tsv
+dotnet run --project tools\ildump -- '<游戏目录>\CRC 3D 3_Data\Managed\Assembly-CSharp.dll' --strings-out build\gen\code_context.tsv
 ```
 
 输出 `类型<TAB>方法<TAB>转义后的字符串`，再用包含类型过滤出真正的 UI 文案。
 
-`ildump.csproj` 里引用的是 `game\BepInEx\core\Mono.Cecil.dll`，所以需要先按
-`game/README.md` 放好游戏目录。也可以用 `dotnet run ... --` 后第一个参数指定任意 DLL。
+项目按 `-GameDir` → 环境变量 `CRC3D3_GAME_DIR` → 仓库根 `.gamepath` → `game\` 的顺序解析游戏目录，
+从 `BepInEx\core\Mono.Cecil.dll` 引用 Cecil；也可以用 `/p:GameDir=...` 指定。
