@@ -15,7 +15,8 @@
   </PropertyGroup>
 
   <!--
-    游戏目录：默认 <repo>\game，可用 -p:GameDir=D:\path\to\game 覆盖。
+    游戏目录：不再写死 <repo>\game。解析顺序与 tools/l10n_lib/paths.py、build/build.ps1 一致：
+      /p:GameDir=... → 环境变量 CRC3D3_GAME_DIR → 仓库根 .gamepath（一行绝对路径）→ <repo>\game
     游戏文件不入库（见 .gitignore）。首次构建前请确认：
       <GameDir>\CRC 3D 3.exe
       <GameDir>\CRC 3D 3_Data\Managed\Unity.TextMeshPro.dll
@@ -23,6 +24,8 @@
   -->
   <PropertyGroup>
     <RepoRoot Condition="'$(RepoRoot)' == ''">$(MSBuildThisFileDirectory)..</RepoRoot>
+    <GameDir Condition="'$(GameDir)' == '' and '$(CRC3D3_GAME_DIR)' != ''">$(CRC3D3_GAME_DIR)</GameDir>
+    <GameDir Condition="'$(GameDir)' == '' and Exists('$(RepoRoot)\.gamepath')">$([System.IO.File]::ReadAllText('$(RepoRoot)\.gamepath').Trim())</GameDir>
     <GameDir Condition="'$(GameDir)' == ''">$(RepoRoot)\game</GameDir>
     <BepInExDir Condition="'$(BepInExDir)' == ''">$(GameDir)\BepInEx</BepInExDir>
     <ManagedDir>$(GameDir)\CRC 3D 3_Data\Managed</ManagedDir>
@@ -30,9 +33,9 @@
 
   <Target Name="CheckGameDir" BeforeTargets="ResolveAssemblyReferences">
     <Error Condition="!Exists('$(ManagedDir)\Unity.TextMeshPro.dll')"
-           Text="找不到游戏程序集：$(ManagedDir)\Unity.TextMeshPro.dll。请把游戏放到 $(GameDir)，或用 -p:GameDir=... 指定。" />
+           Text="找不到游戏程序集：$(ManagedDir)\Unity.TextMeshPro.dll。请用 /p:GameDir=... 指定游戏目录，或在仓库根建 .gamepath 写入绝对路径（见 README「自行构建」）。" />
     <Error Condition="!Exists('$(BepInExDir)\core\BepInEx.dll')"
-           Text="找不到 BepInEx：$(BepInExDir)\core\BepInEx.dll。请先在游戏目录安装 BepInEx 5。" />
+           Text="找不到 BepInEx：$(BepInExDir)\core\BepInEx.dll。请先在游戏目录安装 BepInEx 5，并用 -GameDir/GameDir 指定同一个目录。" />
   </Target>
 
   <ItemGroup>

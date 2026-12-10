@@ -10,9 +10,12 @@
 | 数据表 | `python tools\l10n.py csv export` | 商品名、地点、事件、SNS 正文、约会路线等 |
 | UI 预制体 | `python tools\l10n.py ui export` | 界面上的静态文字（页签、按钮、说明） |
 | 程序集字面量 | `python tools\l10n.py code strings --missing` | 代码里硬编码的菜单、确认框、提示 |
-| 剧本系统消息 | `python tools\l10n.py script extract game\GameData\script.arc` | 右侧弹窗（`@eval CallSystemMessage('…')`） |
+| 剧本系统消息 | `python tools\l10n.py script extract` | 右侧弹窗（`@eval CallSystemMessage('…')`） |
 
 前三个见下文；第四个是 2026-12 补的，单独说明。
+
+命令都不需要游戏路径：脚本按 `--game` → 环境变量 `CRC3D3_GAME_DIR` → 仓库根 `.gamepath` →
+`game\` → 同级目录 的顺序解析。先跑 `python tools\l10n.py doctor` 确认环境。
 
 ### 剧本系统消息（右侧弹窗）
 

@@ -22,7 +22,7 @@ import re
 import sys
 
 from .catalog import load_table
-from .paths import BUILD_DIR, GAME_DIR
+from .paths import BUILD_DIR, resolve_game_dir
 
 REL_ABA = os.path.join('GameData', 'assets', 'csv.aba')
 
@@ -40,7 +40,7 @@ def _assets(game_dir=None):
         import UnityPy
     except ImportError:
         raise SystemExit('需要 UnityPy：pip install -r tools/requirements.txt')
-    path = os.path.join(game_dir or GAME_DIR, REL_ABA)
+    path = os.path.join(game_dir or resolve_game_dir(), REL_ABA)
     if not os.path.exists(path):
         raise SystemExit('找不到 csv.aba：' + path)
     env = UnityPy.load(path)

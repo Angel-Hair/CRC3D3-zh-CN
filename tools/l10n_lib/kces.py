@@ -12,7 +12,7 @@ import os
 import shutil
 import sys
 
-from .paths import BUILD_DIR, GAME_DIR, KCES_TSV, ROOT
+from .paths import BUILD_DIR, KCES_TSV, resolve_game_dir
 
 REL_ABA = os.path.join('kcesplg_crc3d3', 'GameData', 'assets', 'language.aba')
 COLS = {'ja': 0, 'en': 1, 'zh': 2, 'tw': 3}
@@ -51,7 +51,7 @@ def _iter_terms(env):
 
 def export(game_dir=None, outdir=None, pylibs=None):
     UnityPy = _unitypy(pylibs)
-    game_dir = game_dir or GAME_DIR
+    game_dir = game_dir or resolve_game_dir()
     outdir = outdir or os.path.join(BUILD_DIR, 'kces')
     os.makedirs(outdir, exist_ok=True)
 
@@ -115,7 +115,7 @@ def _load_tsv(path):
 
 def build(mode='ja', game_dir=None, src=None, tsv=None, outdir=None, pylibs=None):
     UnityPy = _unitypy(pylibs)
-    game_dir = game_dir or GAME_DIR
+    game_dir = game_dir or resolve_game_dir()
     if mode not in COLS:
         raise SystemExit('mode 只能是 ja/en/zh/tw')
     col = COLS[mode]
@@ -172,9 +172,9 @@ def build(mode='ja', game_dir=None, src=None, tsv=None, outdir=None, pylibs=None
     return 0
 
 
-def verify(orig=None, new=None, tsv=None, outdir=None, pylibs=None):
+def verify(orig=None, new=None, tsv=None, outdir=None, pylibs=None, game_dir=None):
     UnityPy = _unitypy(pylibs)
-    orig = orig or os.path.join(GAME_DIR, REL_ABA)
+    orig = orig or os.path.join(resolve_game_dir(game_dir), REL_ABA)
     new = new or os.path.join(BUILD_DIR, 'kces', 'language_ja.aba')
     tsv = tsv or KCES_TSV
     outdir = outdir or os.path.join(BUILD_DIR, 'kces')

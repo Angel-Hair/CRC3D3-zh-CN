@@ -8,7 +8,12 @@
 pip install -r tools\requirements.txt      # UnityPy、lz4、fontTools、TypeTreeGeneratorAPI
 ```
 
-把游戏放到 `game/`，或用参数指定：`build\build.ps1 -GameDir "D:\games\crc3d3"`。
+## 游戏路径设置
+
+可以直接把游戏放到 `game/` 下，也可以让脚本按
+`-GameDir` → `CRC3D3_GAME_DIR` → 仓库根 `.gamepath` → `game\` → 同级目录 的顺序自动查找。
+最省事的做法是建一次 `.gamepath`（`build\build.ps1 -GameDir "D:\games\crc3d3" -SaveGameDir`），
+之后所有命令都不用带路径；随时用 `python tools\l10n.py doctor` 自检。
 产物在 `dist/`，可直接覆盖到游戏根目录测试。
 
 ## 三种工作
@@ -21,7 +26,7 @@ pip install -r tools\requirements.txt      # UnityPy、lz4、fontTools、TypeTre
 python tools\l10n.py csv export        # 数据表：商品/地点/事件/SNS 正文
 python tools\l10n.py ui export         # UI 预制体：界面上的静态文字
 python tools\l10n.py code strings --missing   # 程序集里的硬编码文案
-python tools\l10n.py script extract game\GameData\script.arc --only-missing   # 剧本对白 + 右侧弹窗系统消息
+python tools\l10n.py script extract --only-missing   # 剧本对白 + 右侧弹窗系统消息
 ```
 
 最后一条同时产出 `sys_` 批次：游戏右下的提示条（自动存档、任务完成、约会完成）
@@ -92,7 +97,7 @@ CI 里没有游戏文件，编不了 DLL，所以 `dist/` 里的编译产物是*
 
 ```powershell
 python tools\l10n.py csv export
-python tools\l10n.py script extract game\GameData\script.arc --only-missing --batch-size 360
+python tools\l10n.py script extract --only-missing --batch-size 360
 python tools\l10n.py ui export
 python tools\l10n.py code strings --missing
 ```

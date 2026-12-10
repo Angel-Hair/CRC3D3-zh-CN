@@ -5,7 +5,7 @@ import os
 import re
 
 from .catalog import load_table
-from .paths import BUILD_DIR, ROOT, TRANS_DIR
+from .paths import BUILD_DIR, ROOT, TRANS_DIR, resolve_game_dir
 from .warc import parse_warc
 
 TAG = re.compile(r'\[[^\]]*\]|<[^>]*>|%[^%\s]{1,24}%')
@@ -64,30 +64,55 @@ def classify(s):
     return 'dialogue'
 
 
+# 裸 JS 语句的特征。正常对白里几乎不会出现 `||` / `==`。
+CODE_LINE = re.compile(r'\|\||==|!=|\)\s*;\s*$|IsUnreadLoverRoute|toLowerCase|\.length\b')
+
+
 def is_text_line(s):
     s = s.strip()
     if not s or s[0] in '@*;#':
         return False
     if re.fullmatch(r'[-=─-╌\s]+', s):
         return False
+    # 少数剧本行是裸 JS（不以 @ 开头），以前会被当成对白切进批次，
+    # 例如 `return flag == 0 || (...).toLowerCase() == "false";`。
+    if CODE_LINE.search(s):
+        return False
     return True
+
+
+def default_arc(game_dir=None):
+    """默认的 script.arc 路径：<游戏目录>/GameData/script.arc。"""
+    path = os.path.join(resolve_game_dir(game_dir), 'GameData', 'script.arc')
+    if not os.path.isfile(path):
+        raise SystemExit('找不到剧本归档：%s\n'
+                         '  用 --game 指定游戏根目录，或运行 python tools\\l10n.py doctor 自检。' % path)
+    return path
 
 
 # 选项文案藏在标签属性里（@ChoicesSet text="..."），这类行以前被整行跳过，
 # 导致选项和一部分旁白永远进不了批次。实测本作有 9,614 处。
-TAG_TEXT = re.compile(r'\btext="((?:[^"]|"")*)"')
+TAG_ATTRS = re.compile(r'\b(label|text)="((?:[^"]|"")*)"')
+
+
+def choice_entry(line):
+    """`@ChoicesSet` 行 -> (label, text)；不是该标签或没有 text 时返回 None。"""
+    s = line.strip()
+    if not s.startswith('@ChoicesSet'):
+        return None
+    attrs = {}
+    for key, value in TAG_ATTRS.findall(s):
+        attrs[key] = value.replace('""', '"').strip()
+    text = attrs.get('text')
+    if not text:
+        return None
+    return attrs.get('label', ''), text
 
 
 def tag_text(line):
     """从 `@ChoicesSet label="..." text="..."` 这类标签行里取出可译文本。"""
-    s = line.strip()
-    if s.startswith('@ChoicesSet'):
-        m = TAG_TEXT.search(s)
-        if m:
-            v = m.group(1).replace('""', '"').strip()
-            if v:
-                return v
-    return None
+    entry = choice_entry(line)
+    return entry[1] if entry else None
 
 
 # 系统消息（右侧弹窗）藏在 @eval 的 JS 表达式里：

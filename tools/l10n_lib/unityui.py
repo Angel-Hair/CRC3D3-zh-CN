@@ -18,7 +18,7 @@ import os
 import re
 
 from .catalog import load_table
-from .paths import BUILD_DIR, GAME_DIR
+from .paths import BUILD_DIR, resolve_game_dir
 
 ASSET_REL = os.path.join('CRC 3D 3_Data', 'data.unity3d')
 CJK = re.compile(r'[\u3040-\u30ff\u4e00-\u9fff]')
@@ -42,7 +42,7 @@ def _imports():
 
 def export(game_dir=None, outdir=None):
     UnityPy, TypeTreeGenerator = _imports()
-    game_dir = game_dir or GAME_DIR
+    game_dir = game_dir or resolve_game_dir()
     outdir = outdir or os.path.join(BUILD_DIR)
     os.makedirs(outdir, exist_ok=True)
 

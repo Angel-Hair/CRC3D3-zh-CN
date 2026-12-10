@@ -2,13 +2,15 @@
 import io
 import json
 import os
+import shutil
 import sys
+import tempfile
 import unittest
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(REPO, 'tools'))
 
-from l10n_lib import catalog, dump, script, verify  # noqa: E402
+from l10n_lib import catalog, dump, paths, script, verify  # noqa: E402
 
 WORK = os.path.join(REPO, '.tmp', 'py-tests')
 
@@ -35,15 +37,36 @@ class TestDump(unittest.TestCase):
         self.assertTrue(dump.is_noise('ｱｱｱｱｱｱｱｱｱｱ'))
         self.assertFalse(dump.is_noise('閉じる'))
 
+    def test_noise_punctuation_and_numbers(self):
+        for s in ('――', '…………。', '……。', '9999人', '99時間59分', '100％', '16:00 ～ 17:00'):
+            self.assertTrue(dump.is_noise(s), s)
+        self.assertFalse(dump.is_noise('ゲストランク'))
+
     def test_analyze_drops_frames(self):
         path = os.path.join(WORK, 'dump.txt')
         os.makedirs(WORK, exist_ok=True)
         with io.open(path, 'w', encoding='utf-8', newline='\n') as f:
             f.write('かしこまりました\nかしこまり\nかしこま\nかしこ\n設定画面\n')
-        kept = dump.analyze([path], out=os.path.join(WORK, 'out.tsv'), max_report=0)
+        kept = dump.analyze([path], out=os.path.join(WORK, 'out.tsv'),
+                            max_report=0, table={})
         self.assertIn('かしこまりました', kept)
         self.assertIn('設定画面', kept)
         self.assertNotIn('かしこま', kept)
+
+    def test_analyze_drops_translated_values_and_name_variants(self):
+        """dump 里"其实已经是中文"的行不该进待译清单。"""
+        path = os.path.join(WORK, 'dump-zh.txt')
+        os.makedirs(WORK, exist_ok=True)
+        with io.open(path, 'w', encoding='utf-8', newline='\n') as f:
+            f.write('关闭对话框\n关闭对话\n心露出挑战般的笑容。\n心露出挑战\n別の日本語\n')
+        table = {'閉じる': '关闭对话框', '[HF]は挑む。': '[HF]露出挑战般的笑容。'}
+        kept = dump.analyze([path], out=os.path.join(WORK, 'out-zh.tsv'),
+                            max_report=0, table=table)
+        self.assertNotIn('关闭对话框', kept)
+        self.assertNotIn('关闭对话', kept)
+        self.assertNotIn('心露出挑战般的笑容。', kept)
+        self.assertNotIn('心露出挑战', kept)
+        self.assertIn('別の日本語', kept)
 
 
 class TestVerify(unittest.TestCase):
@@ -141,6 +164,110 @@ class TestCatalog(unittest.TestCase):
         table = catalog.load_table(target)
         self.assertEqual(table['閉じる'], '关闭')
         self.assertEqual(len(table), 2)
+
+
+class TestScriptHelpers(unittest.TestCase):
+    def test_choice_entry(self):
+        entry = script.choice_entry('@ChoicesSet label="*キス_T01" text="キス_T01"')
+        self.assertEqual(entry, ('*キス_T01', 'キス_T01'))
+        self.assertIsNone(script.choice_entry('@ChoicesSet label="a"'))
+        self.assertEqual(script.tag_text('@ChoicesSet label="a" text="选项"'), '选项')
+
+    def test_code_line_filtered(self):
+        # 剧本里少数裸 JS 行以前会被当成对白切进批次
+        self.assertFalse(script.is_text_line('return flag == 0 || ("" + flag).toLowerCase() == "false";'))
+        self.assertFalse(script.is_text_line('|| IsUnreadLoverRoute("笑顔")'))
+        self.assertTrue(script.is_text_line('普通のセリフ'))
+
+    def test_default_arc(self):
+        tmp = tempfile.mkdtemp(prefix='crc3d3-arc-')
+        try:
+            game = os.path.join(tmp, 'game')
+            os.makedirs(os.path.join(game, 'GameData'))
+            with open(os.path.join(game, paths.GAME_EXE), 'w'):
+                pass
+            arc = os.path.join(game, 'GameData', 'script.arc')
+            with open(arc, 'w'):
+                pass
+            self.assertEqual(script.default_arc(game), arc)
+            with self.assertRaises(SystemExit):
+                script.default_arc(os.path.dirname(tmp))
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+
+class TestGameDirResolution(unittest.TestCase):
+    """游戏目录解析：显式 > 环境变量 > .gamepath > game/ > 同级目录。"""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix='crc3d3-paths-')
+        self.repo = os.path.join(self.tmp, 'repo')
+        os.makedirs(self.repo)
+        self._saved_env = os.environ.pop(paths.ENV_GAME_DIR, None)
+
+    def tearDown(self):
+        os.environ.pop(paths.ENV_GAME_DIR, None)
+        if self._saved_env is not None:
+            os.environ[paths.ENV_GAME_DIR] = self._saved_env
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def make_game(self, *parts):
+        path = os.path.join(self.tmp, *parts)
+        os.makedirs(path, exist_ok=True)
+        with open(os.path.join(path, paths.GAME_EXE), 'w'):
+            pass
+        return path
+
+    def set_gamepath(self, text):
+        with open(os.path.join(self.repo, paths.GAMEPATH_NAME), 'w', encoding='utf-8') as f:
+            f.write(text)
+
+    def test_explicit_wins(self):
+        explicit = self.make_game('explicit')
+        other = self.make_game('other')
+        os.environ[paths.ENV_GAME_DIR] = other
+        self.set_gamepath(other)
+        got, source = paths.resolve_game_dir_info(explicit, self.repo)
+        self.assertEqual(got, explicit)
+        self.assertEqual(source, '--game')
+
+    def test_env_over_gamepath(self):
+        gamepath = self.make_game('gamepath')
+        env = self.make_game('env')
+        self.set_gamepath(gamepath)
+        os.environ[paths.ENV_GAME_DIR] = env
+        got, source = paths.resolve_game_dir_info(None, self.repo)
+        self.assertEqual(got, env)
+        self.assertEqual(source, 'env:' + paths.ENV_GAME_DIR)
+
+    def test_gamepath_relative_to_repo(self):
+        relative = os.path.join('games', 'crc3d3')
+        expected = self.make_game('repo', 'games', 'crc3d3')
+        self.set_gamepath(relative)
+        self.assertEqual(paths.resolve_game_dir(None, self.repo), expected)
+
+    def test_game_dir_fallback(self):
+        expected = self.make_game('repo', 'game')
+        self.assertEqual(paths.resolve_game_dir(None, self.repo), expected)
+
+    def test_sibling_autodetect(self):
+        expected = self.make_game('crc3d3')
+        self.assertEqual(paths.resolve_game_dir(None, self.repo), expected)
+
+    def test_missing_raises(self):
+        with self.assertRaises(paths.GameDirNotFound):
+            paths.resolve_game_dir(None, self.repo)
+
+    def test_invalid_explicit_does_not_fall_through(self):
+        self.make_game('crc3d3')          # 同级目录里其实有一个可用的
+        with self.assertRaises(paths.GameDirNotFound):
+            paths.resolve_game_dir(os.path.join(self.tmp, 'nope'), self.repo)
+
+    def test_invalid_env_does_not_fall_through(self):
+        self.make_game('crc3d3')
+        os.environ[paths.ENV_GAME_DIR] = os.path.join(self.tmp, 'nope')
+        with self.assertRaises(paths.GameDirNotFound):
+            paths.resolve_game_dir(None, self.repo)
 
 
 if __name__ == '__main__':

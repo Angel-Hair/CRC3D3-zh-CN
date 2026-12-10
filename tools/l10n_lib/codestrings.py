@@ -12,7 +12,7 @@ import re
 import struct
 
 from .catalog import load_table
-from .paths import BUILD_DIR, GAME_DIR
+from .paths import BUILD_DIR, resolve_game_dir
 
 JP = re.compile(r'[\u3040-\u30ff\u4e00-\u9fff]')
 SKIP_PREFIX = ('Assets/', 'Packages/', 'http://', 'https://', '{', '[')
@@ -114,8 +114,13 @@ def _plausible(s):
 
 
 def extract_assemblies(game_dir=None, assemblies=None):
-    game_dir = game_dir or GAME_DIR
+    game_dir = game_dir or resolve_game_dir()
     managed = os.path.join(game_dir, 'CRC 3D 3_Data', 'Managed')
+    if not os.path.isdir(managed):
+        raise SystemExit(
+            '找不到游戏程序集目录：%s\n'
+            '  用 --game 指定游戏根目录（应包含 "CRC 3D 3.exe" 与 "CRC 3D 3_Data\\Managed"），'
+            '或运行 python tools\\l10n.py doctor 自检。' % managed)
     if assemblies:
         paths = [os.path.join(managed, a) for a in assemblies]
     else:

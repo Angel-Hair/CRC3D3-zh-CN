@@ -1,16 +1,18 @@
 """CRC3D3 汉化工具箱。
 
 用法：
+  python tools/l10n.py doctor
   python tools/l10n.py verify
-  python tools/l10n.py terms build
-  python tools/l10n.py terms check
-  python tools/l10n.py charset gen
-  python tools/l10n.py charset check
-  python tools/l10n.py dump analyze <dump...> [--out out.tsv]
+  python tools/l10n.py terms build|check
+  python tools/l10n.py charset gen|check
+  python tools/l10n.py dump analyze [dump文件...]
   python tools/l10n.py code strings [--missing]
-  python tools/l10n.py script extract <script.arc> [--only-missing] [--no-tagged]
+  python tools/l10n.py script extract [script.arc] [--only-missing] [--no-tagged]
   python tools/l10n.py script pair <batch-id> [--raw 译文.txt] [--out script_074.jsonl]
   python tools/l10n.py kces export|build|verify [--pylibs DIR]
+
+游戏目录不用写死，按下面的顺序自动解析（与 build/build.ps1 一致）：
+  --game DIR → 环境变量 CRC3D3_GAME_DIR → 仓库根 .gamepath → game/ → 同级目录
 """
 import argparse
 import os
@@ -18,12 +20,37 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from l10n_lib import charset, codestrings, csvtables, dump, kces, script, terms, unityui, verify  # noqa: E402
+from l10n_lib import charset, codestrings, csvtables, doctor, dump, kces, script, terms, unityui, verify  # noqa: E402
+
+GAME_HELP = ('游戏根目录（含 "CRC 3D 3.exe"）。默认自动解析：'
+             '--game → 环境变量 CRC3D3_GAME_DIR → 仓库根 .gamepath → game/ → 同级目录')
+
+
+def _force_utf8():
+    """Windows 控制台/管道默认按本地代码页编解码，中文日志容易乱码。"""
+    for name in ('stdout', 'stderr'):
+        stream = getattr(sys, name)
+        try:
+            stream.reconfigure(encoding='utf-8', errors='replace')
+        except Exception:
+            pass
+
+
+def _game_parent():
+    p = argparse.ArgumentParser(add_help=False)
+    p.add_argument('--game', default=None, metavar='DIR', help=GAME_HELP)
+    return p
 
 
 def main(argv=None):
+    _force_utf8()
+    game_opt = _game_parent()
+
     parser = argparse.ArgumentParser(prog='l10n.py', description='CRC3D3 汉化工具箱')
     sub = parser.add_subparsers(dest='command', required=True)
+
+    sub.add_parser('doctor', parents=[game_opt],
+                   help='自检：游戏目录、关键文件、Python 依赖、译文表')
 
     p_verify = sub.add_parser('verify', help='校验译文 JSONL')
     p_verify.add_argument('--target', default=None, help='译文目录（默认 translations/zh-CN）')
@@ -46,15 +73,17 @@ def main(argv=None):
 
     p_dump = sub.add_parser('dump', help='实机 dump 清洗')
     dsub = p_dump.add_subparsers(dest='dump_command', required=True)
-    p_da = dsub.add_parser('analyze', help='分析 dump，输出待译 TSV')
-    p_da.add_argument('files', nargs='+')
+    p_da = dsub.add_parser('analyze', parents=[game_opt],
+                           help='分析 dump，输出待译 TSV（默认读游戏里的 dump/untranslated.txt）')
+    p_da.add_argument('files', nargs='*', help='dump 文件；省略则读游戏目录下的默认位置')
     p_da.add_argument('--out', default=None)
     p_da.add_argument('--max-report', type=int, default=40)
 
     p_script = sub.add_parser('script', help='script.arc 提取与配对')
     ssub = p_script.add_subparsers(dest='script_command', required=True)
-    p_se = ssub.add_parser('extract', help='提取对白并切批')
-    p_se.add_argument('arc')
+    p_se = ssub.add_parser('extract', parents=[game_opt],
+                           help='提取对白并切批（默认读 <游戏目录>/GameData/script.arc）')
+    p_se.add_argument('arc', nargs='?', default=None, help='script.arc 路径；省略则用游戏目录下的')
     p_se.add_argument('--out', default=None)
     p_se.add_argument('--batch-size', type=int, default=800)
     p_se.add_argument('--tagged-batch-size', type=int, default=400)
@@ -75,16 +104,15 @@ def main(argv=None):
 
     p_code = sub.add_parser('code', help='从游戏程序集提取硬编码日文')
     ccsub = p_code.add_subparsers(dest='code_command', required=True)
-    p_cs = ccsub.add_parser('strings', help='提取 #US 日文字面量（不用开菜单）')
-    p_cs.add_argument('--game', default=None)
+    p_cs = ccsub.add_parser('strings', parents=[game_opt],
+                            help='提取 #US 日文字面量（不用开菜单）')
     p_cs.add_argument('--missing', action='store_true', help='排除已有译文的条目')
     p_cs.add_argument('--out', default=None)
     p_cs.add_argument('--assemblies', nargs='*', default=None)
 
     p_csv = sub.add_parser('csv', help='csv.aba 数据表（.neimp）离线导出')
     xsub = p_csv.add_subparsers(dest='csv_command', required=True)
-    p_xe = xsub.add_parser('export', help='解开全部数据表，导出待译清单')
-    p_xe.add_argument('--game', default=None)
+    p_xe = xsub.add_parser('export', parents=[game_opt], help='解开全部数据表，导出待译清单')
     p_xe.add_argument('--out', default=None)
     p_xb = xsub.add_parser('batches', help='把待译清单切成批次')
     p_xb.add_argument('--size', type=int, default=400)
@@ -92,24 +120,21 @@ def main(argv=None):
 
     p_ui = sub.add_parser('ui', help='data.unity3d 里的 UI 预制体静态文本')
     usub = p_ui.add_subparsers(dest='ui_command', required=True)
-    p_ue = usub.add_parser('export', help='离线导出 UI 预制体文本并比对缺口')
-    p_ue.add_argument('--game', default=None)
+    p_ue = usub.add_parser('export', parents=[game_opt], help='离线导出 UI 预制体文本并比对缺口')
     p_ue.add_argument('--out', default=None)
 
     p_kces = sub.add_parser('kces', help='角色编辑器 language.aba')
     ksub = p_kces.add_subparsers(dest='kces_command', required=True)
-    p_ke = ksub.add_parser('export', help='导出 language.aba 为 TSV')
-    p_ke.add_argument('--game', default=None)
+    p_ke = ksub.add_parser('export', parents=[game_opt], help='导出 language.aba 为 TSV')
     p_ke.add_argument('--out', default=None)
     p_ke.add_argument('--pylibs', default=None)
-    p_kb = ksub.add_parser('build', help='把译文写进 language.aba')
+    p_kb = ksub.add_parser('build', parents=[game_opt], help='把译文写进 language.aba')
     p_kb.add_argument('--mode', default='ja', choices=['ja', 'en', 'zh', 'tw'])
-    p_kb.add_argument('--game', default=None)
     p_kb.add_argument('--src', default=None)
     p_kb.add_argument('--tsv', default=None)
     p_kb.add_argument('--out', default=None)
     p_kb.add_argument('--pylibs', default=None)
-    p_kv = ksub.add_parser('verify', help='校验重打包只改了目标列')
+    p_kv = ksub.add_parser('verify', parents=[game_opt], help='校验重打包只改了目标列')
     p_kv.add_argument('--orig', default=None)
     p_kv.add_argument('--new', default=None)
     p_kv.add_argument('--tsv', default=None)
@@ -117,6 +142,9 @@ def main(argv=None):
     p_kv.add_argument('--pylibs', default=None)
 
     args = parser.parse_args(argv)
+
+    if args.command == 'doctor':
+        return doctor.run(args.game)
 
     if args.command == 'verify':
         return verify.run(args.target)
@@ -134,12 +162,19 @@ def main(argv=None):
         return charset.check(args.out)
 
     if args.command == 'dump':
-        dump.analyze(args.files, args.out, args.max_report)
+        files = args.files
+        if not files:
+            path = dump.default_path(args.game)
+            if not os.path.isfile(path):
+                raise SystemExit('找不到 dump 文件：%s\n  也可以直接把文件路径作为参数传入。' % path)
+            files = [path]
+        dump.analyze(files, args.out, args.max_report)
         return 0
 
     if args.command == 'script':
         if args.script_command == 'extract':
-            script.extract(args.arc, args.out, args.batch_size,
+            arc = args.arc or script.default_arc(args.game)
+            script.extract(arc, args.out, args.batch_size,
                            args.only_missing, not args.no_tagged,
                            args.tagged_batch_size, args.sys_batch_size)
             return 0
@@ -169,7 +204,7 @@ def main(argv=None):
             return kces.export(args.game, args.out, args.pylibs)
         if args.kces_command == 'build':
             return kces.build(args.mode, args.game, args.src, args.tsv, args.out, args.pylibs)
-        return kces.verify(args.orig, args.new, args.tsv, args.out, args.pylibs)
+        return kces.verify(args.orig, args.new, args.tsv, args.out, args.pylibs, args.game)
 
     parser.print_help()
     return 1

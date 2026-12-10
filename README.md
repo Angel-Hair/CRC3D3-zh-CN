@@ -122,19 +122,23 @@ BepInEx/
 | `docs/` | 技术文档 |
 | `dist/` | 安装脚本与编译产物（DLL 入库，CI 无游戏编不了） |
 | `build/` | 构建与打包脚本 |
-| `game/` | 游戏本体放置位置，**不入库** |
+| `game/` | 可选：游戏放在这里可被自动找到 |
 
 ## 自行构建
 
-需要 .NET SDK 9、Python 3.10+。把游戏放到 `game/`（或用参数指定路径）：
+需要 .NET SDK 9、Python 3.10+。
 
 ```
-build\build.ps1 -GameDir "D:\games\crc3d3"
-build\build.ps1 -Pack          # 额外生成 crc3d3-zh-0.3.1.zip
+build\build.ps1                                          # 自动查找游戏目录
+build\build.ps1 -GameDir "D:\games\crc3d3"               # 指定
+build\build.ps1 -GameDir "D:\games\crc3d3" -SaveGameDir  # 指定并记住（写仓库根 .gamepath）
+build\build.ps1 -Pack                                    # 额外生成 crc3d3-zh-<version>.zip
 ```
 
-产物在 `dist/`，可直接覆盖到游戏根目录测试。改了 `src/` 必须重新构建并提交 `dist/` 里的 DLL，
-否则 `python build/package.py --verify-source` 会报错。
+- 游戏路径查找顺序：`-GameDir` → 环境变量 `CRC3D3_GAME_DIR` → 仓库根 `.gamepath` → `game\` → 同级目录。
+- `python tools\l10n.py doctor` 可随时自检游戏目录与依赖。
+- 产物在 `dist/`，可直接覆盖到游戏根目录测试。改了 `src/` 必须重新构建并提交 `dist/` 里的 DLL。
+- 中间产物占用变大时用 `build\clean.ps1` 清理（默认只清发行暂存，`-Gen` 连提取结果一起删）。
 
 ## 参与
 

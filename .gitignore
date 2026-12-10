@@ -1,6 +1,8 @@
 # 游戏本体与构建产物不入库
 game/*
 !game/README.md
+# 本机游戏目录（tools/build 统一读取；不要提交）
+.gamepath
 *.zip
 # 待嵌字的界面贴图包（6.9 MB，单文件，已获准入库）
 !textures/ui-textures.zip
