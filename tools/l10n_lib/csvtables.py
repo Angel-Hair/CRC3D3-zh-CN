@@ -134,6 +134,11 @@ def _walk_strings(obj, out, in_name_pool=False):
             _walk_strings(v, out, in_name_pool or pool)
 
 
+# 数据表里混着少量条件表达式（例如 `GetManFlag('ロマンス解禁') && GetMaidStatus(...) >= 4`）。
+# 它们含假名但会被当成文案切进批次，翻出来反而破坏数据逻辑，必须排除。
+LOGIC_EXPR = re.compile(r'&&|\|\||^\s*[A-Za-z_]\w*\s*\(')
+
+
 def _usable(s):
     if not (2 <= len(s) <= 500):
         return False
@@ -142,6 +147,8 @@ def _usable(s):
     if any(c in NOISE_CHARS for c in s):
         return False
     if any(z in s for z in ZW):
+        return False
+    if LOGIC_EXPR.search(s):
         return False
     return True
 

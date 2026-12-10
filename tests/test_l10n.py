@@ -10,7 +10,7 @@ import unittest
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(REPO, 'tools'))
 
-from l10n_lib import catalog, dump, paths, script, verify  # noqa: E402
+from l10n_lib import catalog, csvtables, dump, paths, script, verify  # noqa: E402
 
 WORK = os.path.join(REPO, '.tmp', 'py-tests')
 
@@ -166,6 +166,18 @@ class TestCatalog(unittest.TestCase):
         self.assertEqual(len(table), 2)
 
 
+class TestCsvUsable(unittest.TestCase):
+    """数据表里混着的条件表达式不能当文案。"""
+
+    def test_logic_expression_filtered(self):
+        self.assertFalse(csvtables._usable(
+            "GetManFlag('ロマンス解禁') && GetMaidStatus('maid:0', '絆:レベル') >= 4"))
+        self.assertFalse(csvtables._usable("IsFlag() || なにか"))
+        self.assertTrue(csvtables._usable('ロマンスポイント『CRC Grand Pool B2F ソファ』'))
+        self.assertTrue(csvtables._usable('閉じる'))
+        self.assertFalse(csvtables._usable('あ'))
+
+
 class TestScriptHelpers(unittest.TestCase):
     def test_choice_entry(self):
         entry = script.choice_entry('@ChoicesSet label="*キス_T01" text="キス_T01"')
@@ -178,6 +190,18 @@ class TestScriptHelpers(unittest.TestCase):
         self.assertFalse(script.is_text_line('return flag == 0 || ("" + flag).toLowerCase() == "false";'))
         self.assertFalse(script.is_text_line('|| IsUnreadLoverRoute("笑顔")'))
         self.assertTrue(script.is_text_line('普通のセリフ'))
+
+    def test_js_library_and_kag_comment_filtered(self):
+        """1.3.7 剧本内嵌 JS 库与 `:` 注释行不能当文案。"""
+        for s in ('// ヒロインの性格名から、恋人ルートの既読フラグ名を組み立てる。',
+                  'function HasUnreadLoverRoute()', 'class Vector2',
+                  'var flag = GetUserFlag(GetLoverRouteReadFlagName(heroine));',
+                  'return "既読_" + heroine + "＿恋人";', '}', '{', '} else {',
+                  ':@MotionOffset target="maid:0" add="DouPer:min=(0,0.03,0)"',
+                  ':\t@ChoicesSet label="*オナニー２" text="オナニー２"'):
+            self.assertFalse(script.is_text_line(s), s)
+        for s in ('普通のセリフ', '……そう、なの？', '「これは台詞」', '１人目'):
+            self.assertTrue(script.is_text_line(s), s)
 
     def test_default_arc(self):
         tmp = tempfile.mkdtemp(prefix='crc3d3-arc-')

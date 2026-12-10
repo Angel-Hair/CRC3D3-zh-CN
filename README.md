@@ -6,17 +6,17 @@
 
 | 项 | 版本 | 相关 |
 |---|---|---|
-| 游戏 | CRC3D3（1.3.1） | [游戏更新补丁地址](https://crc3d3.jp/update/) |
+| 游戏 | CRC3D3（1.3.7） | [游戏更新补丁地址](https://crc3d3.jp/update/) |
 | BepInEx | 5.4.23.2 起（更新的 5.4.x 均可） | [BepInEx Releases](https://github.com/BepInEx/BepInEx/releases) |
 
 ## 汉化覆盖范围
 
 | 层 | 状态 | 说明 |
 |---|---|---|
-| 剧情对白 | 完成 | 去重 66,924 条，可显示文本已全部汉化（另剩 216 条玩法菜单装饰分隔行未译） |
-| 系统消息 | 完成 | 右下角弹窗（任务/约会完成/相册解锁/食谱获得/教程条目）165 条，0.3 起新增 |
+| 剧情对白 | 完成 | 去重 70,333 条，可显示文本已全部汉化（另剩 279 条玩法菜单装饰分隔行未译） |
+| 系统消息 | 完成 | 右下角弹窗（任务/约会完成/相册解锁/食谱获得/教程条目）164 条，0.3 起新增 |
 | 界面文本 | 80%左右 | 这游戏有部分UI文字用的贴图，这部分尚需嵌字汉化 |
-| 数据表文案 | 完成 | 商品名、地点、事件、SNS 正文、约会路线等 4,519 条 |
+| 数据表文案 | 完成 | 商品名、地点、事件、SNS 正文、约会路线等 4,571 条 |
 | 角色编辑器 | **尚在开发中** | 语言表 6,867 条中译了 4,175 条，剩余为服饰长说明 |
 
 ## 界面贴图待嵌字（需要帮忙）
@@ -81,7 +81,7 @@ BepInEx/
 
 ```
 [Info   :CRC3D3 Chinese Font Patch] font patch active (ReadFontAssetDefinition).
-[Info   :CRC3D3 Chinese Text Replace] catalog 68614 keys / 133 files ...
+[Info   :CRC3D3 Chinese Text Replace] catalog 76026 keys / 164 files ...
 [Info   :CRC3D3 Chinese Text Replace] TMP hooks installed: 19
 [Info   :CRC3D3 Chinese Text Replace] KAG hook installed: KagScript.GetText
 [Info   :CRC3D3 Chinese Text Replace] periodic driver installed: 2 point(s)

@@ -67,16 +67,31 @@ def classify(s):
 # 裸 JS 语句的特征。正常对白里几乎不会出现 `||` / `==`。
 CODE_LINE = re.compile(r'\|\||==|!=|\)\s*;\s*$|IsUnreadLoverRoute|toLowerCase|\.length\b')
 
+# script.arc 里有两类"不是文案"的行，1.3.7 起必须挡住，否则会进批次：
+#   1. `:` 开头的 KAG 注释行（`:@MotionOffset ...`、`:\t@ChoicesSet ...`）
+#   2. 剧本里整段内嵌的 JS 库（class / function / var / return / 花括号 / `//` 注释）
+# 旧版本只挡了 `@*;#` 开头和少量裸 JS，于是 `// 現在のカメラ…`、
+# `function GetCurrentCameraPos()`、`return "渡されたのが…";` 都被当成对白切进批次。
+JS_LINE = re.compile(
+    r'^(?://|/\*)'
+    r'|^(?:function|class|var|let|const|return|if|else|for|while|switch|try|catch|finally'
+    r'|case|break|continue|throw|new|delete|typeof)\b'
+    r'|^[{}]$'
+    r'|^[)\]}]'
+    r'|;\s*$')
+
 
 def is_text_line(s):
     s = s.strip()
-    if not s or s[0] in '@*;#':
+    if not s or s[0] in '@*;#:':
         return False
     if re.fullmatch(r'[-=─-╌\s]+', s):
         return False
     # 少数剧本行是裸 JS（不以 @ 开头），以前会被当成对白切进批次，
     # 例如 `return flag == 0 || (...).toLowerCase() == "false";`。
     if CODE_LINE.search(s):
+        return False
+    if JS_LINE.search(s):
         return False
     return True
 
