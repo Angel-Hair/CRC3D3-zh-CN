@@ -1,6 +1,6 @@
 # 插件架构与运行原理
 
-> 适用于 2.x。补丁是单个 DLL，内含三个 BepInPlugin，共用一个程序集，用户只需放一个文件。
+> 适用于 0.5 起。补丁是单个 DLL，内含三个 BepInPlugin，共用一个程序集，用户只需放一个文件。
 
 ## 1. 总览
 
@@ -102,15 +102,27 @@ Crc3d3ChineseFont.dll
 | `Utility.ReplaceCharaName` | **人名替换之前**。恋爱场景旁白与选项走别的入口，到 TMP 时 `[HF]` 已变成人名，与译文表的键对不上；在替换前拦住才能命中 |
 | `TextAnimation.StartAnimation` | 打字机兜底，避免开头闪一帧日文 |
 | TMP 各文本入口 | 界面文本 |
-| 组件启用 + 场景全量扫描 | 预置体静态文本 |
+| 组件启用 + 场景加载补扫 | 预置体静态文本 |
 | `Image.OnEnable` / `set_sprite` / `set_overrideSprite` / `OnDidApplyAnimationProperties` | 界面贴图 |
-| **周期驱动** | 每 2 秒扫一次场上全部文本，兜住运行时才实例化的界面 |
+| **周期驱动** | 每帧推进「分帧增量补扫」：每帧最多 128 个对象，一轮扫完（默认 10 秒）后停，兜住运行时才实例化的界面 |
 
 周期驱动挂在**游戏自己的每帧方法**上（`GameMain.Update`，备选 `TMP_UpdateManager` 的每帧回调），
 不是挂在自己的宿主对象上——原因见下一节。
 
+补扫为什么不是"每 2 秒全量扫一次"：旧实现用 `Resources.FindObjectsOfTypeAll`，官方文档明确它
+"very slow and is not recommended to be used every frame"，而且会连 **prefab 资产和内部对象**
+一起返回（实测 8,000+ 个）；再叠上「宿主 Update + 驱动钩子」两个独立定时器，实际是每秒一次全量遍历，
+未命中路径还要分配字符串，是补丁最明显的周期性卡顿来源。现在：
+
+- 取对象用 `FindObjectsByType(FindObjectsInactive.Exclude, FindObjectsSortMode.None)`——只返回场景里
+  激活的组件，不返回资产；数组缓存，只在场景切换或新一轮开始时重建；
+- 每帧只处理 128 个，游标续跑，不砸单帧；
+- 实例 ID + 上次文本双记忆，文本没变直接跳过；查表结果另有一层源串缓存（`memoHits`），稳态零分配；
+- 场景加载后仍同步扫一遍（`SweepNow`），保证新界面第一帧就是中文。
+
 贴图替换默认**不做**周期扫描：实测整场扫一次 40 ms 以上，而 `Image.OnEnable` 已覆盖预制体；
-`crc3d3.uisprites.cfg` 的 `SweepInterval` 默认 0，只作排障开关。
+`crc3d3.uisprites.cfg` 的 `SweepInterval` 默认 0，只作排障开关。**这个开关不要常开**——
+它每 N 秒对场上全部 Image 做一次全量替换尝试，实测单次 20~40 ms，是最容易被误开的卡顿源。
 
 ## 4. 两条运行时约束（必须遵守）
 
@@ -136,6 +148,12 @@ BepInEx 官方排障文档记录过这个现象：游戏切场景时会把 BepIn
 本作切场景会连 `DontDestroyOnLoad` 的自建宿主一起收掉。宿主一没，`Update` 和场景事件全部停摆。
 所以补扫改为挂在游戏主循环上，并顺带在宿主不存在时补建一个，让场景事件恢复。
 
+**补建宿主时必须注意 `sceneLoaded` 是静态事件**：宿主被销毁后，它上面仍留着指向已销毁实例的委托，
+而 `OnSceneLoaded` 里调用的全是静态方法（字体注入、文本刷新、补扫），僵尸宿主照样会把整段跑完，
+只在最后访问实例成员时抛异常被 catch 吞掉。旧实现每次重建都 `+=` 一次，于是切场景的开销随
+宿主重建次数线性增长。现在改成**静态处理器 + 只订阅一次**（`_sceneLoadedHooked`），
+`stats.json` 里的 `hosts` 计数可以确认重建次数。
+
 ## 5. 字体链路
 
 游戏主字体是日文的 BIZ UDGothic 动态图集：源字体只覆盖 61% 的 GB2312 汉字，
@@ -155,10 +173,15 @@ BepInEx 官方排障文档记录过这个现象：游戏切场景时会把 BepIn
 - `dump/untranslated.txt`：未命中的原文，追加写入
 - `dump/miss-sites.txt`：同上，另附**是哪个游戏方法**把这条文本交进来的，用于定位漏网的界面
 - `dump/replaced.txt`：可选，记录每次实际替换
-- `dump/stats.json`：译文条数、命中/丢弃/抑制计数、`depthSkips`
+- `dump/stats.json`：译文条数、命中/丢弃/抑制计数、`depthSkips`，以及 0.5 起的扫描计数：
+  `sweepPasses` / `sweepObjects` / `sweepVisits` / `sweepSkips` / `sweepHits` / `sweepMsMax` /
+  `memoHits` / `hosts` / `frameMaxMs`（上一次写盘以来的最差帧）
 
 排查"某界面不翻译"时，先看 `stats.json` 的计数是否在涨——不涨说明钩子没在跑，
 再去看 `untranslated.txt` 里有没有那条文本。
+
+判断补扫是否健康：`sweepHits` 长期为 0 说明钩子已经全覆盖，补扫可以再拉长间隔；
+`sweepMsMax` 应在 1 ms 以内（每帧最多 128 个）；`frameMaxMs` 是主观卡顿的量化指标。
 
 **重入保护是深度计数而非开关**。早期用一个布尔量，导致在自己写入的窗口内，
 游戏顺手设置的文本既不翻译也不记录，界面上看不出任何线索；现在只挡超深递归。
@@ -178,6 +201,7 @@ BepInEx 官方排障文档记录过这个现象：游戏切场景时会把 BepIn
 | | `General/DumpUntranslated` | true | 未命中写盘 |
 | | `General/TranslateScriptDialogue` | true | 剧情对白替换 |
 | | `General/SuppressDialogueDump` | true | 抑制打字机逐字帧 |
+| | `General/SweepInterval` | 10 | 补扫间隔（秒）；补扫按帧分摊，只覆盖激活对象 |
 | | `Debug/Verbose` | false | 详细日志 |
 | `crc3d3.uisprites.cfg` | `General/Enabled` | true | 贴图总开关 |
 | | `General/TextureDir` | textures | 嵌字图目录 |
@@ -199,5 +223,6 @@ BepInEx 官方排障文档记录过这个现象：游戏切场景时会把 BepIn
 | 部分界面贴图仍是日文 | 该图未嵌字，或 `textures/` 没装 | 看 `sprite patch active` 与 `textures/ui-textures-status.tsv` |
 | 贴图错位/拉伸 | 替换图尺寸与当前 sprite 不符 | 日志有 `sprite size mismatch`；按新清单重嵌，不能缩放 |
 | 打开整屏页顿一下 | 大图首次解码 | 属一次性开销；可调 `PreloadMaxPixels` |
+| 周期性卡顿（每几秒一顿，帧率不掉） | 0.4 及以前：补扫每秒全量遍历 + 每 2 秒写 stats + `sceneLoaded` 处理器泄漏；贴图 `SweepInterval` 被误开 | 升到 0.5；确认 `crc3d3.uisprites.cfg` 的 `SweepInterval = 0`；看 `stats.json` 的 `sweepMsMax`（应 <1）与 `hosts` |
 | dump 很大 | 这些行没有译文 | 先补译；补扫会抑制已有译文的逐字帧 |
 | 编辑器里部分文本仍是日文 | 编辑器是独立进程 | 见 `docs/workflow.md` |

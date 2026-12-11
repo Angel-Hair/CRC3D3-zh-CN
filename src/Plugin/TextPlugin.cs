@@ -22,6 +22,7 @@ namespace Crc3d3.Zh.Plugin
         internal static ConfigEntry<bool> CfgDumpReplaced;
         internal static ConfigEntry<bool> CfgTranslateScriptDialogue;
         internal static ConfigEntry<bool> CfgSuppressDialogueDump;
+        internal static ConfigEntry<float> CfgSweepInterval;
         internal static ConfigEntry<bool> CfgVerbose;
 
         private Harmony _harmony;
@@ -46,6 +47,9 @@ namespace Crc3d3.Zh.Plugin
                 "在 KAG 层替换剧情对白（含打字机逐字动画）。关闭后只汉化界面。");
             CfgSuppressDialogueDump = Config.Bind("General", "SuppressDialogueDump", true,
                 "对话逐字显示产生的前缀帧不写入 dump，避免一次游戏写出几万行噪声。");
+            CfgSweepInterval = Config.Bind("General", "SweepInterval", 10f,
+                "周期性补扫的间隔（秒）。补扫只覆盖场景里激活的界面文本，且按帧分摊（每帧最多 128 个），" +
+                "文本没变的对象直接跳过。调大更省 CPU，调小能更早发现绕过钩子的界面。");
             CfgVerbose = Config.Bind("Debug", "Verbose", false, "打印详细日志。");
 
             Services.Enabled = CfgEnabled.Value;
@@ -59,6 +63,8 @@ namespace Crc3d3.Zh.Plugin
 
             Services.Dump.Configure(Services.PluginDir,
                 CfgDumpUntranslated.Value, CfgDumpReplaced.Value, CfgSuppressDialogueDump.Value);
+
+            TmpTextHooks.ConfigureScan(CfgSweepInterval.Value);
 
             string root = Path.Combine(Services.PluginDir, CfgTranslationDir.Value);
             string error = Services.Catalog.Load(root, delegate (string m) { Logger.LogWarning(m); });

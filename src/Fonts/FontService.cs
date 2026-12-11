@@ -22,6 +22,7 @@ namespace Crc3d3.Zh.Fonts
         private static bool _busy;
         private static bool _initDone;
         private static bool _initializing;
+        private static int _lastGlyphCount = -1;
         private static readonly HashSet<int> _seenFontAssets = new HashSet<int>();
 
         public static void EnsureInit(string why)
@@ -301,16 +302,30 @@ namespace Crc3d3.Zh.Fonts
         /// <summary>
         /// 已渲染的文本不会自动重查 fallback。关键：ForceMeshUpdate 的
         /// forceTextReparsing 必须为 true，否则回落表查不到新字形。
-        /// 顺带做一次文本替换兜底（SweepAll），每场景只扫一遍。
+        ///
+        /// 只有「donor 字形表变了」才值得重排：首次注入（prewarm 之后）跑一次，之后
+        /// 每出现新字才再跑。以前每次切场景都对场上全部 TMP_Text 强制重解析，叠加
+        /// 宿主泄漏后就是 N 倍开销。文本替换不在这里做——由分帧增量扫描负责。
         /// </summary>
-        public static void RefreshAllTexts()
+        public static void RefreshAllTexts(bool force = false)
         {
             if (_donor == null || _busy) return;
+
+            int glyphs = 0;
+            try
+            {
+                var table = _donor.characterTable;
+                if (table != null) glyphs = table.Count;
+            }
+            catch
+            {
+            }
+            if (!force && glyphs == _lastGlyphCount) return;
+            _lastGlyphCount = glyphs;
+
             _busy = true;
             try
             {
-                if (Services.Active) Hooks.TmpTextHooks.SweepAll();
-
                 int n = 0;
                 var texts = Resources.FindObjectsOfTypeAll<TMP_Text>();
                 for (int i = 0; i < texts.Length; i++)

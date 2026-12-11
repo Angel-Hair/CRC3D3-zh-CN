@@ -18,7 +18,9 @@ namespace Crc3d3.Zh.Hooks
     /// 这里改挂到游戏自己的每帧方法上：
     ///   1. GameMain.Update        —— 游戏主循环，一定存在
     ///   2. TMP_UpdateManager.OnCameraPreCull —— TMP 每帧的渲染前回调，作备份
-    /// 每 2 秒做一次全量扫描；顺便把被销毁的宿主补回来，让 sceneLoaded 恢复。
+    ///
+    /// 每帧只做「文本分帧增量扫描」这一步（Tick 内部按帧去重）；周期性的事务
+    /// （补建宿主、字体兜底注入、落盘统计）仍然每 2 秒一次。
     /// </summary>
     internal static class DriverHooks
     {
@@ -86,6 +88,9 @@ namespace Crc3d3.Zh.Hooks
         {
             try
             {
+                // 每帧：文本分帧增量扫描（Tick 内部按帧去重，多个驱动点不会重复跑）
+                TmpTextHooks.Tick();
+
                 float now = Time.unscaledTime;
                 if (now < _next) return;
                 _next = now + Interval;
@@ -95,7 +100,6 @@ namespace Crc3d3.Zh.Hooks
 
                 if (!Services.Active) return;
 
-                TmpTextHooks.SweepAll();
                 _ticks++;
 
                 // 宿主被收掉后字体服务也失去场景刷新，这里补一次（EnsureInit 幂等）
@@ -112,13 +116,7 @@ namespace Crc3d3.Zh.Hooks
                 }
 
                 // 每 15 次（约 30 秒）落一次盘，便于观察实时状态
-                if (_ticks % 15 == 0)
-                {
-                    Services.Diag.Dumped = Services.Dump.DumpedCount;
-                    Services.Diag.Suppressed = Services.Dump.SuppressedCount;
-                    Services.Diag.WriteJson(Services.PluginDir, Services.Catalog,
-                        PluginInfo.Version, Services.Enabled);
-                }
+                if (_ticks % 15 == 0) PluginHost.WriteStats();
             }
             catch
             {

@@ -13,12 +13,12 @@ namespace Crc3d3.Zh.Hooks
     /// <summary>
     /// TMP / UGUI 文本入口钩子。覆盖：
     ///   set_text、SetText(string)、SetText(StringBuilder)、SetCharArray、OnEnable
-    /// 预置体里的静态文本不走 set_text，所以 OnEnable 与 SweepAll 必须保留。
+    /// 预置体里的静态文本不走 set_text，所以 OnEnable 与周期补扫（Tick / SweepNow）必须保留。
     /// </summary>
     internal static class TmpTextHooks
     {
         /// <summary>
-        /// 重入深度。旧版是一个 bool：只要在 SweepAll/OnEnable 自己的写入窗口里，
+        /// 重入深度。旧版是一个 bool：只要在补扫/OnEnable 自己的写入窗口里，
         /// 游戏顺手设置的任何文本都会被整个跳过——既不翻译也不进 dump，
         /// 于是"界面永远是日文且 dump 里查不到"，极难排查。
         /// 改成深度计数后，嵌套调用照常处理，只用它挡住病态递归。
@@ -334,71 +334,226 @@ namespace Crc3d3.Zh.Hooks
             }
         }
 
-        /// <summary>场景加载后的兜底扫描：补上任何没被上面几种钩子拦到的设置路径。</summary>
-        public static void SweepAll()
+        // ------------------------------------------------------------ 周期补扫（分帧增量）
+
+        /// <summary>每帧最多处理多少个对象：8000 个文本在 60fps 下约 1 秒扫完，单帧成本 0.1ms 级。</summary>
+        private const int PerFrameBudget = 128;
+
+        /// <summary>实例记忆上限；超过就整体丢弃重建，防止长时间游玩无限增长。</summary>
+        private const int ScanMemoLimit = 20000;
+
+        private static TMP_Text[] _tmpCache;
+        private static UnityEngine.UI.Text[] _uguiCache;
+        private static int _tmpCursor;
+        private static int _uguiCursor;
+        private static float _passInterval = 10f;
+        private static float _nextPass;
+        private static int _lastTickFrame = -1;
+
+        /// <summary>实例 ID → 上次看到的文本。文本没变就跳过，稳态扫描不再产生分配。</summary>
+        private static readonly Dictionary<int, string> _seenText = new Dictionary<int, string>(4096);
+
+        public static void ConfigureScan(float intervalSeconds)
+        {
+            _passInterval = intervalSeconds < 1f ? 10f : Mathf.Clamp(intervalSeconds, 1f, 600f);
+        }
+
+        /// <summary>场景切换后作废缓存与实例记忆，下一帧重建。</summary>
+        public static void InvalidateScan()
+        {
+            _tmpCache = null;
+            _uguiCache = null;
+            _tmpCursor = 0;
+            _uguiCursor = 0;
+            _nextPass = 0f;
+            _seenText.Clear();
+        }
+
+        /// <summary>
+        /// 每帧驱动：分帧扫描 + 帧时长采样。
+        ///
+        /// 旧实现是「每 2 秒一次 Resources.FindObjectsOfTypeAll + 全量遍历」，而且挂在两个
+        /// 独立定时器上（宿主 Update 和 GameMain.Update 的驱动钩子），实际每秒扫一次。官方
+        /// 文档明确这个 API "very slow"，实测它会连 prefab 资产和内部对象一起返回（8,000+
+        /// 个），是补丁最明显的周期性卡顿来源。现在改成：
+        ///   1. FindObjectsByType(Exclude, None)：只取场景里激活的组件，不返回资产；
+        ///   2. 数组缓存，只在场景切换或新一轮扫描开始时重建；
+        ///   3. 每帧只处理 PerFrameBudget 个，游标续跑，不砸单帧；
+        ///   4. 实例 ID + 上次文本双记忆，文本没变直接跳过（稳态零分配）。
+        /// </summary>
+        public static void Tick()
+        {
+            if (_lastTickFrame == Time.frameCount) return;
+            _lastTickFrame = Time.frameCount;
+
+            float frameMs = Time.unscaledDeltaTime * 1000f;
+            if (frameMs > Services.Diag.FrameMaxMs) Services.Diag.FrameMaxMs = frameMs;
+
+            if (!Services.Active) return;
+
+            float now = Time.unscaledTime;
+            if (_tmpCache == null || _uguiCache == null)
+            {
+                RefreshCache();
+                if (_tmpCache == null) return;
+            }
+
+            if (_tmpCursor >= _tmpCache.Length && _uguiCursor >= _uguiCache.Length)
+            {
+                if (_nextPass > 0f && now < _nextPass) return;
+                RefreshCache();
+                _tmpCursor = 0;
+                _uguiCursor = 0;
+                _nextPass = now + _passInterval;
+                Services.Diag.SweepPasses++;
+            }
+
+            ScanBudget(PerFrameBudget);
+        }
+
+        /// <summary>场景加载后同步扫一遍：新界面第一帧就是中文，不用等分帧跑完。</summary>
+        public static void SweepNow(string why)
         {
             if (!Services.Active) return;
-            int fixedCount = 0;
+            RefreshCache();
+            if (_tmpCache == null) return;
+
+            _tmpCursor = 0;
+            _uguiCursor = 0;
+            int rounds = 0;
+            while (_tmpCursor < _tmpCache.Length || _uguiCursor < _uguiCache.Length)
+            {
+                ScanBudget(4096);
+                if (++rounds > 64) break;   // 病态输入保护
+            }
+            _nextPass = Time.unscaledTime + _passInterval;
+            Services.Diag.SweepPasses++;
+            if (TextPlugin.Verbose)
+                Services.Info("sweep(" + why + "): " + Services.Diag.SweepObjects + " object(s)");
+        }
+
+        private static void RefreshCache()
+        {
             try
             {
-                var tmp = Resources.FindObjectsOfTypeAll<TMP_Text>();
-                for (int i = 0; i < tmp.Length; i++)
+                _tmpCache = UnityEngine.Object.FindObjectsByType<TMP_Text>(
+                    FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+                _uguiCache = UnityEngine.Object.FindObjectsByType<UnityEngine.UI.Text>(
+                    FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+            }
+            catch (Exception e)
+            {
+                Services.Warn("sweep cache refresh failed: " + e.Message);
+                _tmpCache = new TMP_Text[0];
+                _uguiCache = new UnityEngine.UI.Text[0];
+            }
+            if (_tmpCache == null) _tmpCache = new TMP_Text[0];
+            if (_uguiCache == null) _uguiCache = new UnityEngine.UI.Text[0];
+            Services.Diag.SweepObjects = _tmpCache.Length + _uguiCache.Length;
+        }
+
+        private static void ScanBudget(int budget)
+        {
+            float started = Time.realtimeSinceStartup;
+            int done = 0;
+            while (done < budget && _tmpCursor < _tmpCache.Length)
+            {
+                ScanTmp(_tmpCache[_tmpCursor]);
+                _tmpCursor++;
+                done++;
+            }
+            while (done < budget && _uguiCursor < _uguiCache.Length)
+            {
+                ScanUgui(_uguiCache[_uguiCursor]);
+                _uguiCursor++;
+                done++;
+            }
+            float ms = (Time.realtimeSinceStartup - started) * 1000f;
+            if (ms > Services.Diag.SweepMsMax) Services.Diag.SweepMsMax = ms;
+        }
+
+        private static void ScanTmp(TMP_Text t)
+        {
+            if (t == null) return;
+            Services.Diag.SweepVisits++;
+            try
+            {
+                string current = t.text;
+                if (string.IsNullOrEmpty(current)) return;
+
+                int id = t.GetInstanceID();
+                string previous;
+                if (_seenText.TryGetValue(id, out previous)
+                    && string.Equals(previous, current, StringComparison.Ordinal))
                 {
-                    var t = tmp[i];
-                    if (t == null) continue;
-                    Services.Diag.Lookups++;
-                    string current = t.text;
-                    if (string.IsNullOrEmpty(current)) continue;
-                    string translated;
-                    if (!Services.Catalog.TryTranslate(current, out translated) || translated == current)
-                    {
-                        Services.Dump.MaybeDump(current, Services.Catalog.ContainsValue(current));
-                        continue;
-                    }
-                    try
-                    {
-                        Services.Dump.LogReplacement(current, translated);
-                        t.text = translated;
-                        fixedCount++;
-                        Services.Diag.UiHits++;
-                    }
-                    catch
-                    {
-                    }
+                    Services.Diag.SweepSkips++;
+                    return;
                 }
 
-                var ugui = Resources.FindObjectsOfTypeAll<UnityEngine.UI.Text>();
-                for (int i = 0; i < ugui.Length; i++)
+                Services.Diag.Lookups++;
+                string translated;
+                if (!Services.Catalog.TryTranslate(current, out translated) || translated == current)
                 {
-                    var t = ugui[i];
-                    if (t == null) continue;
-                    Services.Diag.Lookups++;
-                    string current = t.text;
-                    if (string.IsNullOrEmpty(current)) continue;
-                    string translated;
-                    if (!Services.Catalog.TryTranslate(current, out translated) || translated == current)
-                    {
-                        Services.Dump.MaybeDump(current, Services.Catalog.ContainsValue(current));
-                        continue;
-                    }
-                    try
-                    {
-                        Services.Dump.LogReplacement(current, translated);
-                        t.text = translated;
-                        fixedCount++;
-                        Services.Diag.UiHits++;
-                    }
-                    catch
-                    {
-                    }
+                    Services.Dump.MaybeDump(current, Services.Catalog.ContainsValue(current));
+                    Remember(id, current);
+                    return;
                 }
+
+                Services.Dump.LogReplacement(current, translated);
+                t.text = translated;
+                Services.Dump.BeginLine(translated);
+                Services.Diag.UiHits++;
+                Services.Diag.SweepHits++;
+                Remember(id, t.text);
             }
             catch
             {
             }
+        }
 
-            if (fixedCount > 0 && TextPlugin.Verbose)
-                Services.Info("sweep: translated " + fixedCount + " missed text(s).");
+        private static void ScanUgui(UnityEngine.UI.Text t)
+        {
+            if (t == null) return;
+            Services.Diag.SweepVisits++;
+            try
+            {
+                string current = t.text;
+                if (string.IsNullOrEmpty(current)) return;
+
+                int id = t.GetInstanceID();
+                string previous;
+                if (_seenText.TryGetValue(id, out previous)
+                    && string.Equals(previous, current, StringComparison.Ordinal))
+                {
+                    Services.Diag.SweepSkips++;
+                    return;
+                }
+
+                Services.Diag.Lookups++;
+                string translated;
+                if (!Services.Catalog.TryTranslate(current, out translated) || translated == current)
+                {
+                    Services.Dump.MaybeDump(current, Services.Catalog.ContainsValue(current));
+                    Remember(id, current);
+                    return;
+                }
+
+                Services.Dump.LogReplacement(current, translated);
+                t.text = translated;
+                Services.Dump.BeginLine(translated);
+                Services.Diag.UiHits++;
+                Services.Diag.SweepHits++;
+                Remember(id, t.text);
+            }
+            catch
+            {
+            }
+        }
+
+        private static void Remember(int id, string text)
+        {
+            if (_seenText.Count >= ScanMemoLimit) _seenText.Clear();
+            _seenText[id] = text;
         }
     }
 }

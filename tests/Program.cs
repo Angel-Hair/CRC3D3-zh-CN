@@ -48,6 +48,7 @@ internal static class Program
         TestJsonl();
         TestNormalize();
         TestCatalog();
+        TestMemo();
         TestNameTemplateGeneral();
         TestTemplatePrefix();
         TestDumpSink();
@@ -263,6 +264,48 @@ internal static class Program
 
         catalog.Clear();
         Eq("0", catalog.KeyCount.ToString(), "clear");
+        Directory.Delete(dir, true);
+    }
+
+    /// <summary>
+    /// 查找结果缓存：命中与未命中都缓存，Clear 后必须失效。
+    /// 周期补扫靠它把"稳态零分配"做实，缓存语义错了会直接导致漏翻。
+    /// </summary>
+    private static void TestMemo()
+    {
+        string dir = TempDir();
+        File.WriteAllLines(Path.Combine(dir, "01-ui.jsonl"), new[]
+        {
+            "{\"original\":\"閉じる\",\"text\":\"关闭\"}",
+            "{\"original\":\"[HF]は笑った。\",\"text\":\"[HF]笑了。\"}",
+        }, new UTF8Encoding(false));
+
+        var catalog = new TranslationCatalog();
+        catalog.Load(dir, null);
+
+        string translated;
+        Check(catalog.TryTranslate("閉じる", out translated), "memo first hit");
+        Eq("关闭", translated, "memo first value");
+        Check(catalog.TryTranslate("閉じる", out translated), "memo second hit");
+        Eq("关闭", translated, "memo second value");
+        Check(catalog.MemoHits >= 1, "memo hit counted");
+
+        // 未命中也要缓存，且返回值仍是原文
+        Check(!catalog.TryTranslate("存在しない。", out translated), "memo miss first");
+        Eq("存在しない。", translated, "memo miss returns source");
+        Check(!catalog.TryTranslate("存在しない。", out translated), "memo miss second");
+        Eq("存在しない。", translated, "memo miss second returns source");
+
+        // 人名模板路径同样走缓存
+        Check(catalog.TryTranslate("心は笑った。", out translated), "memo template hit");
+        Eq("心笑了。", translated, "memo template value");
+        Check(catalog.TryTranslate("心は笑った。", out translated), "memo template cached");
+        Eq("心笑了。", translated, "memo template cached value");
+
+        catalog.Clear();
+        Check(!catalog.TryTranslate("閉じる", out translated), "memo cleared");
+        Eq("0", catalog.MemoHits.ToString(), "memo counter reset");
+
         Directory.Delete(dir, true);
     }
 

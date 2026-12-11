@@ -23,6 +23,22 @@ namespace Crc3d3.Zh.Core
         private readonly List<string> _files = new List<string>();
 
         /// <summary>
+        /// 查找结果缓存：源串 → 译文，null 表示"确实没有译文"。
+        ///
+        /// 译文目录在运行期不可变，所以同一个源串的结果是确定的，缓存语义等价。
+        /// 周期性补扫会对同一批文本反复查表，未命中路径原本每次要做 2 次 Substring
+        /// 和一次 StringBuilder 归一化，一秒扫一次就会持续制造垃圾、把 Boehm GC
+        /// 的整堆扫描拽进帧里。缓存命中后稳态扫描不再产生新分配。
+        /// </summary>
+        private readonly Dictionary<string, string> _memo =
+            new Dictionary<string, string>(StringComparer.Ordinal);
+
+        private const int MemoLimit = 50000;
+
+        /// <summary>缓存命中次数（含"确认没有译文"的命中），排障用。</summary>
+        public long MemoHits { get; private set; }
+
+        /// <summary>
         /// 含角色名占位符的译文，按"字面段"拆开建模板。
         ///
         /// 游戏会把 `[HF]` / `[HF1]` / `[SF]` 在文本交到我们手里**之前**就换成人名，
@@ -78,6 +94,8 @@ namespace Crc3d3.Zh.Core
             _tplByTail.Clear();
             _tplRare.Clear();
             _files.Clear();
+            _memo.Clear();
+            MemoHits = 0;
             TemplateHits = 0;
             MalformedLines = 0;
             DuplicateConflicts = 0;
@@ -179,6 +197,23 @@ namespace Crc3d3.Zh.Core
             translated = source;
             if (string.IsNullOrEmpty(source) || _exact.Count == 0) return false;
 
+            string cached;
+            if (_memo.TryGetValue(source, out cached))
+            {
+                MemoHits++;
+                if (cached == null) return false;
+                translated = cached;
+                return true;
+            }
+
+            bool hit = TryTranslateCore(source, out translated);
+            if (_memo.Count >= MemoLimit) _memo.Clear();
+            _memo[source] = hit ? translated : null;
+            return hit;
+        }
+
+        private bool TryTranslateCore(string source, out string translated)
+        {
             string hit;
             if (_exact.TryGetValue(source, out hit))
             {

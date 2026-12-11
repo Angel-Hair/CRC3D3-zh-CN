@@ -32,6 +32,18 @@ namespace Crc3d3.Zh.Core
         public int Dumped;
         public int Suppressed;
 
+        // 周期性补扫（0.5 起：分帧增量 + 实例记忆）
+        public long SweepPasses;
+        public long SweepObjects;
+        public long SweepVisits;
+        public long SweepSkips;
+        public long SweepHits;
+        public float SweepMsMax;
+
+        // 宿主与帧时长：用来确认"切场景不再叠加刷新"和主观卡顿是否真的消失
+        public int Hosts;
+        public float FrameMaxMs;
+
         public string Summary(TranslationCatalog catalog)
         {
             return string.Format(CultureInfo.InvariantCulture,
@@ -66,6 +78,7 @@ namespace Crc3d3.Zh.Core
                 Append(sb, "uiHits", UiHits.ToString(CultureInfo.InvariantCulture)).Append(',');
                 Append(sb, "kagHits", KagLines.ToString(CultureInfo.InvariantCulture)).Append(',');
                 Append(sb, "tplHits", catalog.TemplateHits.ToString(CultureInfo.InvariantCulture)).Append(',');
+                Append(sb, "memoHits", catalog.MemoHits.ToString(CultureInfo.InvariantCulture)).Append(',');
                 Append(sb, "animHits", AnimLines.ToString(CultureInfo.InvariantCulture)).Append(',');
                 Append(sb, "replacements", Replacements.ToString(CultureInfo.InvariantCulture)).Append(',');
                 Append(sb, "depthSkips", DepthSkips.ToString(CultureInfo.InvariantCulture)).Append(',');
@@ -79,7 +92,15 @@ namespace Crc3d3.Zh.Core
                 Append(sb, "spriteBytes", SpriteBytes.ToString(CultureInfo.InvariantCulture)).Append(',');
                 Append(sb, "spritePreloaded", SpritePreloaded.ToString(CultureInfo.InvariantCulture)).Append(',');
                 Append(sb, "spriteLoadMsMax", SpriteLoadMsMax.ToString("0.0", CultureInfo.InvariantCulture)).Append(',');
-                Append(sb, "spriteSweepMsMax", SpriteSweepMsMax.ToString("0.0", CultureInfo.InvariantCulture));
+                Append(sb, "spriteSweepMsMax", SpriteSweepMsMax.ToString("0.0", CultureInfo.InvariantCulture)).Append(',');
+                Append(sb, "sweepPasses", SweepPasses.ToString(CultureInfo.InvariantCulture)).Append(',');
+                Append(sb, "sweepObjects", SweepObjects.ToString(CultureInfo.InvariantCulture)).Append(',');
+                Append(sb, "sweepVisits", SweepVisits.ToString(CultureInfo.InvariantCulture)).Append(',');
+                Append(sb, "sweepSkips", SweepSkips.ToString(CultureInfo.InvariantCulture)).Append(',');
+                Append(sb, "sweepHits", SweepHits.ToString(CultureInfo.InvariantCulture)).Append(',');
+                Append(sb, "sweepMsMax", SweepMsMax.ToString("0.00", CultureInfo.InvariantCulture)).Append(',');
+                Append(sb, "hosts", Hosts.ToString(CultureInfo.InvariantCulture)).Append(',');
+                Append(sb, "frameMaxMs", FrameMaxMs.ToString("0.0", CultureInfo.InvariantCulture));
                 sb.Append('}');
                 File.WriteAllText(Path.Combine(dir, "stats.json"), sb.ToString(), new UTF8Encoding(false));
             }
