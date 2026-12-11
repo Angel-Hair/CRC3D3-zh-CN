@@ -1,28 +1,41 @@
-# 构建汉化插件
+# 构建汉化插件（主游戏 + 角色编辑器两个产物）
 #
 #   .\build\build.ps1                      自动查找游戏目录（见下）
-#   .\build\build.ps1 -GameDir D:\crc3d3   指定游戏目录
-#   .\build\build.ps1 -GameDir D:\crc3d3 -SaveGameDir   记住路径（写入仓库根 .gamepath）
-#   .\build\build.ps1 -Pack                编译并生成 crc3d3-zh-<version>.zip
+#   .\build\build.ps1 -GameDir D:\games\crc3d3 -SaveGameDir   记住游戏路径（写仓库根 .gamepath）
+#   .\build\build.ps1 -KcesDir D:\kces\kcesplg_crc3d3 -SaveKcesDir   指定并记住编辑器路径（.kcespath）
+#   .\build\build.ps1 -Pack                编译并生成两个 zip
 #   .\build\build.ps1 -NoBuild             不编译，只用现有 dist 产物打包
+#   .\build\build.ps1 -OnlyCrc / -OnlyKces 只处理其中一个产物
 #
-# 游戏目录解析顺序（与 tools/l10n_lib/paths.py、src/Crc3d3Zh.csproj 一致）：
-#   -GameDir → 环境变量 CRC3D3_GAME_DIR → 仓库根 .gamepath → .\game → 同级目录
+# 目录解析顺序（与 tools/l10n_lib/paths.py、src/*.csproj 一致）：
+#   游戏目录：  -GameDir → CRC3D3_GAME_DIR → .gamepath → .\game → 同级目录
+#   编辑器目录：-KcesDir → CRC3D3_KCES_DIR → .kcespath → <游戏目录>\kcesplg_crc3d3 → 同级目录
 param(
     [string]$GameDir = '',
+    [string]$KcesDir = '',
     [switch]$Pack,
     [switch]$NoBuild,
-    [switch]$SaveGameDir
+    [switch]$SaveGameDir,
+    [switch]$SaveKcesDir,
+    [switch]$OnlyCrc,
+    [switch]$OnlyKces
 )
 
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $exe = 'CRC 3D 3.exe'
+$kcesExe = 'CR EditSystem.exe'
 $gamepathFile = Join-Path $repo '.gamepath'
+$kcespathFile = Join-Path $repo '.kcespath'
 
 function Test-GameDir([string]$Path) {
     if (-not $Path) { return $false }
     return (Test-Path (Join-Path $Path $exe) -PathType Leaf)
+}
+
+function Test-KcesDir([string]$Path) {
+    if (-not $Path) { return $false }
+    return (Test-Path (Join-Path $Path $kcesExe) -PathType Leaf)
 }
 
 function Add-Candidate([string]$Path, [string]$Source) {
@@ -90,40 +103,107 @@ function Resolve-GameDir {
     exit 1
 }
 
-if (-not $NoBuild) {
-    $resolved = Resolve-GameDir
-    $GameDir = $resolved.Path
-    Write-Host ("游戏目录: {0}  （来源：{1}）" -f $GameDir, $resolved.Source)
+function Resolve-KcesDir([string]$GameRoot) {
+    $script:candidates = New-Object System.Collections.ArrayList
+    Add-Candidate $KcesDir '-KcesDir'
+    Add-Candidate $env:CRC3D3_KCES_DIR 'env:CRC3D3_KCES_DIR'
 
-    if ($SaveGameDir) {
-        $text = $GameDir + [Environment]::NewLine
-        [System.IO.File]::WriteAllText($gamepathFile, $text, (New-Object System.Text.UTF8Encoding $false))
-        Write-Host (".gamepath 已写入：{0}" -f $GameDir)
+    if (Test-Path $kcespathFile) {
+        $line = Get-Content $kcespathFile -Encoding UTF8 -ErrorAction SilentlyContinue |
+            Where-Object { $_.Trim() -and -not $_.Trim().StartsWith('#') } |
+            Select-Object -First 1
+        if ($line) {
+            $p = $line.Trim()
+            if (-not [System.IO.Path]::IsPathRooted($p)) { $p = Join-Path $repo $p }
+            Add-Candidate $p '.kcespath'
+        }
     }
 
-    $env:DOTNET_CLI_TELEMETRY_OPTOUT = '1'
-    $env:DOTNET_NOLOGO = '1'
-    dotnet build (Join-Path $repo 'src\Crc3d3Zh.csproj') -c Release `
-        "/p:GameDir=$GameDir" "/p:BepInExDir=$(Join-Path $GameDir 'BepInEx')"
-    if ($LASTEXITCODE -ne 0) { throw "编译失败 (exit $LASTEXITCODE)" }
+    if ($GameRoot) { Add-Candidate (Join-Path $GameRoot 'kcesplg_crc3d3') 'game\kcesplg_crc3d3' }
+    $parent = Split-Path -Parent $repo
+    foreach ($name in @('kcesplg_crc3d3', 'kces', 'KCES')) {
+        Add-Candidate (Join-Path $parent $name) 'sibling'
+    }
+
+    $authoritative = @('-KcesDir', 'env:CRC3D3_KCES_DIR', '.kcespath')
+    foreach ($c in $script:candidates) {
+        if (Test-KcesDir $c.Path) { return $c }
+        if ($authoritative -contains $c.Source) {
+            Write-Host ("指定的编辑器目录无效：{0}（来源：{1}）" -f $c.Path, $c.Source) -ForegroundColor Yellow
+            exit 1
+        }
+    }
+    return $null
 }
 
-# 界面贴图：把 textures/ui-textures-zh.zip 解到 dist（没有发货包就跳过）
-& python (Join-Path $repo 'tools\l10n.py') textures deploy
-if ($LASTEXITCODE -ne 0) { throw "贴图部署失败 (exit $LASTEXITCODE)" }
+$env:DOTNET_CLI_TELEMETRY_OPTOUT = '1'
+$env:DOTNET_NOLOGO = '1'
 
-# 记录源码哈希：CI 无游戏编不了 DLL，用它可以发现"改了 src 忘了提交 dist"
-& python (Join-Path $repo 'build\package.py') --write-build-info
+$buildCrc = -not $OnlyKces
+$buildKces = -not $OnlyCrc
+
+if (-not $NoBuild) {
+    $GameRoot = ''
+    if ($buildCrc -or $buildKces) {
+        $resolved = Resolve-GameDir
+        $GameRoot = $resolved.Path
+        Write-Host ("游戏目录: {0}  （来源：{1}）" -f $GameRoot, $resolved.Source)
+
+        if ($SaveGameDir) {
+            [System.IO.File]::WriteAllText($gamepathFile, $GameRoot + [Environment]::NewLine,
+                (New-Object System.Text.UTF8Encoding $false))
+            Write-Host (".gamepath 已写入：{0}" -f $GameRoot)
+        }
+    }
+
+    if ($buildCrc) {
+        dotnet build (Join-Path $repo 'src\Crc3d3Zh.Crc.csproj') -c Release `
+            "/p:GameDir=$GameRoot" "/p:BepInExDir=$(Join-Path $GameRoot 'BepInEx')"
+        if ($LASTEXITCODE -ne 0) { throw "主游戏编译失败 (exit $LASTEXITCODE)" }
+    }
+
+    if ($buildKces) {
+        $kces = Resolve-KcesDir $GameRoot
+        if (-not $kces) {
+            Write-Host '找不到角色编辑器目录，跳过它的产物。' -ForegroundColor Yellow
+            Write-Host '  指定方式：.\build\build.ps1 -KcesDir "D:\kces\kcesplg_crc3d3" -SaveKcesDir'
+            Write-Host '  只想编主游戏：.\build\build.ps1 -OnlyCrc'
+            if ($OnlyKces) { exit 1 }
+        } else {
+            Write-Host ("编辑器目录: {0}  （来源：{1}）" -f $kces.Path, $kces.Source)
+            if ($SaveKcesDir) {
+                [System.IO.File]::WriteAllText($kcespathFile, $kces.Path + [Environment]::NewLine,
+                    (New-Object System.Text.UTF8Encoding $false))
+                Write-Host (".kcespath 已写入：{0}" -f $kces.Path)
+            }
+            dotnet build (Join-Path $repo 'src\Crc3d3Zh.Kces.csproj') -c Release `
+                "/p:GameDir=$GameRoot" "/p:KcesDir=$($kces.Path)" "/p:BepInExDir=$(Join-Path $GameRoot 'BepInEx')"
+            if ($LASTEXITCODE -ne 0) { throw "角色编辑器编译失败 (exit $LASTEXITCODE)" }
+        }
+    }
+}
+
+# 界面贴图只属于主游戏
+if ($buildCrc) {
+    & python (Join-Path $repo 'tools\l10n.py') textures deploy
+    if ($LASTEXITCODE -ne 0) { throw "贴图部署失败 (exit $LASTEXITCODE)" }
+}
+
+& python (Join-Path $repo 'build\package.py') --write-build-info --product $(if ($buildCrc -and $buildKces) { 'all' } elseif ($buildCrc) { 'crc' } else { 'kces' })
 if ($LASTEXITCODE -ne 0) { throw "写入 build-info 失败 (exit $LASTEXITCODE)" }
 
 Write-Host ''
 Write-Host '产物：'
-Get-ChildItem (Join-Path $repo 'dist') -Recurse -File | ForEach-Object {
-    Write-Host ("  {0,10}  {1}" -f $_.Length, $_.FullName.Replace("$repo\", ''))
+foreach ($d in @('dist\BepInEx', 'dist\kces')) {
+    $full = Join-Path $repo $d
+    if (-not (Test-Path $full)) { continue }
+    Get-ChildItem $full -Recurse -File | ForEach-Object {
+        Write-Host ("  {0,10}  {1}" -f $_.Length, $_.FullName.Replace("$repo\", ''))
+    }
 }
 
 if ($Pack) {
-    & python (Join-Path $repo 'build\package.py') --out $repo
+    & python (Join-Path $repo 'build\package.py') --out $repo --product $(if ($buildCrc -and $buildKces) { 'all' } elseif ($buildCrc) { 'crc' } else { 'kces' })
     if ($LASTEXITCODE -ne 0) { throw "打包失败 (exit $LASTEXITCODE)" }
 }
 

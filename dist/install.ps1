@@ -1,12 +1,13 @@
-﻿# CRC 3D 3 简体中文补丁 —— 安装脚本
+# CRC 3D 3 简体中文补丁 —— 安装脚本
 #
 #   .\install.ps1                        自动查找游戏目录（当前目录 / 上一级）
 #   .\install.ps1 -GameDir D:\crc3d3     指定游戏目录
-#   .\install.ps1 -Editor                同时安装到角色编辑器（需管理员权限）
+#
+# 角色编辑器的汉化是另一个包（crc3d3-kces-zh-*.zip），刻意不做进本脚本：
+# 编辑器可以装在游戏目录之外，而且它用的是另一份插件，装错了会满屏方框。
 #
 param(
-    [string]$GameDir = '',
-    [switch]$Editor
+    [string]$GameDir = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -103,26 +104,7 @@ if ($trSrc) {
     Write-Host '补丁已安装到主程序（未包含译文）。' -ForegroundColor Yellow
 }
 
-# ---- 角色编辑器（可选）
-if ($Editor) {
-    $ed = Join-Path $GameDir 'kcesplg_crc3d3'
-    if (-not (Test-Path (Join-Path $ed 'CR EditSystem.exe'))) {
-        Write-Host '未找到角色编辑器目录，跳过。' -ForegroundColor Yellow
-    } else {
-        try {
-            $ederoot = Join-Path $ed 'BepInEx'
-            if (-not (Test-Path (Join-Path $ederoot 'core\BepInEx.dll'))) {
-                Write-Host '角色编辑器未安装 BepInEx，跳过。请先在其目录下安装 BepInEx 5。' -ForegroundColor Yellow
-            } else {
-                Copy-Item (Join-Path $src '*') $ederoot -Recurse -Force
-                Write-Host '补丁已安装到角色编辑器。' -ForegroundColor Green
-            }
-        } catch {
-            Write-Host "角色编辑器写入失败（可能需要管理员权限）：$($_.Exception.Message)" -ForegroundColor Yellow
-        }
-    }
-}
-
 Write-Host ''
 Write-Host '安装完成。启动游戏，若界面仍是日文，请查看 BepInEx\LogOutput.log。'
+Write-Host '角色编辑器的汉化是单独的包：crc3d3-kces-zh-*.zip'
 Write-Host '卸载：删除 BepInEx\plugins\Crc3d3ChineseFont 即可。'

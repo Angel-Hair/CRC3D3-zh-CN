@@ -1,9 +1,9 @@
-﻿# 清理构建中间产物（都不入库，可重建）
+# 清理构建中间产物（都不入库，可重建）
 #
 #   .\build\clean.ps1            只列体积，不删
 #   .\build\clean.ps1 -Package -Force   删 build\gen\package（打包暂存，每次打包重建）
 #   .\build\clean.ps1 -Gen -Force       删整个 build\gen（提取结果/切批，需重跑）
-#   .\build\clean.ps1 -Zip -Force       删仓库根 crc3d3-zh-*.zip
+#   .\build\clean.ps1 -Zip -Force       删仓库根 crc3d3-*.zip（两个发行包）
 param(
     [switch]$Package,
     [switch]$Gen,
@@ -34,7 +34,7 @@ if ($Gen) {
 }
 
 if ($Zip) {
-    Get-ChildItem $repo -Filter 'crc3d3-zh-*.zip' -File -ErrorAction SilentlyContinue | ForEach-Object {
+    Get-ChildItem $repo -Filter 'crc3d3-*.zip' -File -ErrorAction SilentlyContinue | ForEach-Object {
         [void]$targets.Add([pscustomobject]@{ Path = $_.FullName; Label = '发行 zip'; Bytes = [int64]$_.Length })
     }
 }
