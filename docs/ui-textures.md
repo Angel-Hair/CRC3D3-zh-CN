@@ -1,6 +1,6 @@
 # 界面贴图汉化
 
-> 适用于 0.4 起的 `SpritePlugin`。文本链路见 `docs/architecture.md`，贴图清单与交付见下文。
+> 适用于 0.3.5 起的 `SpritePlugin`。文本链路见 `docs/architecture.md`，贴图清单与交付见下文。
 
 ## 1. 现状
 

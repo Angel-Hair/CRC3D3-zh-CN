@@ -170,7 +170,7 @@ BepInEx 官方排障文档记录过这个现象：游戏切场景时会把 BepIn
 - `dump/untranslated.txt`：未命中的原文，追加写入
 - `dump/miss-sites.txt`：同上，另附**是哪个游戏方法**把这条文本交进来的，用于定位漏网的界面
 - `dump/replaced.txt`：可选，记录每次实际替换
-- `dump/stats.json`：译文条数、命中/丢弃/抑制计数、`depthSkips`，以及 0.5 起的扫描计数：
+- `dump/stats.json`：译文条数、命中/丢弃/抑制计数、`depthSkips`，以及 0.3.5 起的扫描计数：
   `sweepPasses` / `sweepObjects` / `sweepVisits` / `sweepSkips` / `sweepHits` / `sweepMsMax` /
   `memoHits` / `hosts` / `frameMaxMs`（上一次写盘以来的最差帧）
 
@@ -220,6 +220,6 @@ BepInEx 官方排障文档记录过这个现象：游戏切场景时会把 BepIn
 | 部分界面贴图仍是日文 | 该图未嵌字，或 `textures/` 没装 | 看 `sprite patch active` 与 `textures/ui-textures-status.tsv` |
 | 贴图错位/拉伸 | 替换图尺寸与当前 sprite 不符 | 日志有 `sprite size mismatch`；按新清单重嵌，不能缩放 |
 | 打开整屏页顿一下 | 大图首次解码 | 属一次性开销；可调 `PreloadMaxPixels` |
-| 周期性卡顿（每几秒一顿，帧率不掉） | 0.4 及以前：补扫每秒全量遍历 + 每 2 秒写 stats + `sceneLoaded` 处理器泄漏；贴图 `SweepInterval` 被误开 | 升到 0.5；确认 `crc3d3.uisprites.cfg` 的 `SweepInterval = 0`；看 `stats.json` 的 `sweepMsMax`（应 <1）与 `hosts` |
+| 周期性卡顿（每几秒一顿，帧率不掉） | 0.3.2 及以前：补扫每秒全量遍历 + 每 2 秒写 stats + `sceneLoaded` 处理器泄漏；贴图 `SweepInterval` 被误开 | 升到 0.3.5；确认 `crc3d3.uisprites.cfg` 的 `SweepInterval = 0`；看 `stats.json` 的 `sweepMsMax`（应 <1）与 `hosts` |
 | dump 很大 | 这些行没有译文 | 先补译；补扫会抑制已有译文的逐字帧 |
 | 编辑器里部分文本仍是日文 | 编辑器是独立进程 | 见 `docs/workflow.md` |
