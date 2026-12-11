@@ -1,7 +1,5 @@
 # 插件架构与运行原理
 
-> 适用于 0.5 起。补丁是单个 DLL，内含三个 BepInPlugin，共用一个程序集，用户只需放一个文件。
-
 ## 1. 总览
 
 ```
@@ -106,19 +104,18 @@ Crc3d3ChineseFont.dll
 | `Image.OnEnable` / `set_sprite` / `set_overrideSprite` / `OnDidApplyAnimationProperties` | 界面贴图 |
 | **周期驱动** | 每帧推进「分帧增量补扫」：每帧最多 128 个对象，一轮扫完（默认 10 秒）后停，兜住运行时才实例化的界面 |
 
-周期驱动挂在**游戏自己的每帧方法**上（`GameMain.Update`，备选 `TMP_UpdateManager` 的每帧回调），
-不是挂在自己的宿主对象上——原因见下一节。
-
-补扫为什么不是"每 2 秒全量扫一次"：旧实现用 `Resources.FindObjectsOfTypeAll`，官方文档明确它
-"very slow and is not recommended to be used every frame"，而且会连 **prefab 资产和内部对象**
-一起返回（实测 8,000+ 个）；再叠上「宿主 Update + 驱动钩子」两个独立定时器，实际是每秒一次全量遍历，
-未命中路径还要分配字符串，是补丁最明显的周期性卡顿来源。现在：
-
+- 周期驱动挂在**游戏自己的每帧方法**上（`GameMain.Update`，备选 `TMP_UpdateManager` 的每帧回调），
+  不是挂在自己的宿主对象上——原因见下一节。
 - 取对象用 `FindObjectsByType(FindObjectsInactive.Exclude, FindObjectsSortMode.None)`——只返回场景里
   激活的组件，不返回资产；数组缓存，只在场景切换或新一轮开始时重建；
 - 每帧只处理 128 个，游标续跑，不砸单帧；
 - 实例 ID + 上次文本双记忆，文本没变直接跳过；查表结果另有一层源串缓存（`memoHits`），稳态零分配；
 - 场景加载后仍同步扫一遍（`SweepNow`），保证新界面第一帧就是中文。
+
+尽量不要全量扫：比如用 `Resources.FindObjectsOfTypeAll`，官方文档明确提及
+"very slow and is not recommended to be used every frame"，而且会连 **prefab 资产和内部对象**
+一起返回（实测 8,000+ 个）；再叠上「宿主 Update + 驱动钩子」两个独立定时器，实际是每秒一次全量遍历，
+未命中路径还要分配字符串。
 
 贴图替换默认**不做**周期扫描：实测整场扫一次 40 ms 以上，而 `Image.OnEnable` 已覆盖预制体；
 `crc3d3.uisprites.cfg` 的 `SweepInterval` 默认 0，只作排障开关。**这个开关不要常开**——
