@@ -1,9 +1,13 @@
-"""字符集：GB2312 一级常用字 + 全部译文用字，用于字体预热。"""
+"""字符集：GB2312 一级常用字 + 全部译文用字，用于字体预热。
+
+只统计**游戏本体**的译文：这份字符集喂给的是本体的 TMP 字体图集，
+角色编辑器用的是系统字体，不需要预热（它的译文另存为 kces_*.jsonl，这里跳过）。
+"""
 import io
 import os
 
 from .catalog import iter_rows
-from .paths import CHARSET, KCES_TSV
+from .paths import CHARSET
 
 
 def gb2312_chars():
@@ -25,17 +29,12 @@ def gb2312_chars():
 
 def translation_chars(target=None):
     chars = set()
-    for _path, _idx, obj, err in iter_rows(target):
+    for path, _idx, obj, err in iter_rows(target):
         if err or not isinstance(obj, dict):
             continue
+        if os.path.basename(path).startswith('kces_'):
+            continue
         chars |= set(obj.get('text') or '')
-    if os.path.exists(KCES_TSV):
-        for line in io.open(KCES_TSV, encoding='utf-8'):
-            if not line.strip() or line.startswith('#'):
-                continue
-            parts = line.rstrip('\n').split('\t')
-            if len(parts) >= 2:
-                chars |= set(parts[1])
     return chars
 
 

@@ -10,7 +10,7 @@ import unittest
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(REPO, 'tools'))
 
-from l10n_lib import catalog, csvtables, dump, paths, script, spriterefs, uitextures, verify  # noqa: E402
+from l10n_lib import catalog, csvtables, dump, pairing, paths, script, spriterefs, uitextures, verify  # noqa: E402
 
 WORK = os.path.join(REPO, '.tmp', 'py-tests')
 
@@ -151,6 +151,38 @@ class TestScriptParsing(unittest.TestCase):
     def test_tsv_escape_roundtrip(self):
         for s in ('a\tb', 'a\nb', 'a\\b', '日本語\n二行目', '一行目\r\n二行目'):
             self.assertEqual(script._unesc(script._esc(s)), s)
+
+
+class TestPairing(unittest.TestCase):
+    """译文配对前的四类校验。"""
+
+    def test_clean(self):
+        self.assertEqual(pairing.validate(['こんにちは', '「はい」'], ['你好', '「是的」']), [])
+
+    def test_line_count(self):
+        p = pairing.validate(['a', 'b'], ['甲'])
+        self.assertTrue(any('行数不一致' in x for x in p))
+
+    def test_kana_detected_but_middle_dot_allowed(self):
+        self.assertTrue(any('假名' in x for x in pairing.validate(['あ'], ['あ'])))
+        self.assertEqual(pairing.validate(['服・靴'], ['服装・鞋']), [])
+
+    def test_allow_same_skips_kana(self):
+        self.assertEqual(pairing.validate(['あああ'], ['あああ'], allow_same=True), [])
+
+    def test_placeholder_mismatch(self):
+        p = pairing.validate(['値は{0}です'], ['值是'])
+        self.assertTrue(any('占位符' in x for x in p))
+
+    def test_engine_tokens_ignore_display_brackets(self):
+        p = pairing.validate(['[F1で開閉]'], ['[F1 开关]'], token_pattern=pairing.ENGINE_TOKEN)
+        self.assertEqual(p, [])
+
+    def test_misalignment_detected(self):
+        src = ['「あ」'] * 20
+        dst = ['「甲」'] * 5 + ['乙'] * 15
+        p = pairing.validate(src, dst)
+        self.assertTrue(any('错位' in x for x in p))
 
 
 class TestCatalog(unittest.TestCase):

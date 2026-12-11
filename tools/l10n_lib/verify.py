@@ -18,9 +18,15 @@ import os
 import re
 
 from .catalog import KANA, PLACEHOLDER, jsonl_files
+from .pairing import ENGINE_TOKEN
 from .paths import TRANS_DIR
 
 BRACKET = re.compile(r'\[[^\[\]\n]{1,60}\]')
+
+
+def _kces_file(name):
+    """角色编辑器的译文文件：方括号是显示文本，不是占位符。"""
+    return name.startswith('kces_')
 
 
 def check(target=None):
@@ -82,7 +88,12 @@ def check(target=None):
             if '\\n' in src or '\\r' in src or '\\n' in dst or '\\r' in dst:
                 errors.append(f'{where} 含字面量 \\n/\\r，应改成真实换行：{src[:40]}')
 
-            if sorted(BRACKET.findall(src)) != sorted(BRACKET.findall(dst)):
+            # 方括号：剧本里是 [HF]/[SF] 这类引擎占位符，必须原样保留；
+            # 角色编辑器文本里的方括号是给人看的（`[F1で開閉]`），要跟着译。
+            if _kces_file(name):
+                if sorted(ENGINE_TOKEN.findall(src)) != sorted(ENGINE_TOKEN.findall(dst)):
+                    errors.append(f'{where} 占位符不一致：{src[:40]}')
+            elif sorted(BRACKET.findall(src)) != sorted(BRACKET.findall(dst)):
                 errors.append(f'{where} 方括号占位符不一致：{src[:40]}')
 
             if src.count('\n') != dst.count('\n'):

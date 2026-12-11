@@ -26,6 +26,9 @@ from l10n_lib import charset, codestrings, csvtables, doctor, dump, kces, script
 
 GAME_HELP = ('游戏根目录（含 "CRC 3D 3.exe"）。默认自动解析：'
              '--game → 环境变量 CRC3D3_GAME_DIR → 仓库根 .gamepath → game/ → 同级目录')
+KCES_HELP = ('角色编辑器目录（含 "CR EditSystem.exe"，即 kcesplg_crc3d3 那一层）。'
+             '默认自动解析：--kces → 环境变量 CRC3D3_KCES_DIR → 仓库根 .kcespath → '
+             '<游戏目录>/kcesplg_crc3d3 → 同级目录')
 
 
 def _force_utf8():
@@ -41,6 +44,12 @@ def _force_utf8():
 def _game_parent():
     p = argparse.ArgumentParser(add_help=False)
     p.add_argument('--game', default=None, metavar='DIR', help=GAME_HELP)
+    return p
+
+
+def _kces_parent():
+    p = argparse.ArgumentParser(add_help=False)
+    p.add_argument('--kces', default=None, metavar='DIR', help=KCES_HELP)
     return p
 
 
@@ -125,18 +134,32 @@ def main(argv=None):
     p_ue = usub.add_parser('export', parents=[game_opt], help='离线导出 UI 预制体文本并比对缺口')
     p_ue.add_argument('--out', default=None)
 
-    p_kces = sub.add_parser('kces', help='角色编辑器 language.aba')
+    p_kces = sub.add_parser('kces', help='角色编辑器（CR EditSystem）汉化')
     ksub = p_kces.add_subparsers(dest='kces_command', required=True)
-    p_ke = ksub.add_parser('export', parents=[game_opt], help='导出 language.aba 为 TSV')
+    p_kc = ksub.add_parser('collect', parents=[_kces_parent()],
+                           help='扫描语言表 / 界面文本 / 程序集字面量，产出待译清单')
+    p_kc.add_argument('--out', default=None)
+    p_kc.add_argument('--pylibs', default=None)
+    p_kc.add_argument('--split', type=int, default=200, help='每批条数；0 表示不切批')
+    p_ki = ksub.add_parser('import', parents=[_kces_parent()],
+                           help='把旧的 Term→中文 表折成 日文→中文 的 JSONL')
+    p_ki.add_argument('--tsv', default=None)
+    p_ki.add_argument('--out', default=None)
+    p_ki.add_argument('--pylibs', default=None)
+    p_kp = ksub.add_parser('pair', help='把纯译文与待译清单配对成 JSONL')
+    p_kp.add_argument('--tsv', default=None, help='待译清单（默认 build/gen/kces/kces_todo.tsv）')
+    p_kp.add_argument('--raw', required=True, help='译好的纯文本，一行对一行')
+    p_kp.add_argument('--out', default=None)
+    p_ke = ksub.add_parser('export', parents=[_kces_parent()], help='导出 language.aba 词条为 TSV')
     p_ke.add_argument('--out', default=None)
     p_ke.add_argument('--pylibs', default=None)
-    p_kb = ksub.add_parser('build', parents=[game_opt], help='把译文写进 language.aba')
+    p_kb = ksub.add_parser('build', parents=[_kces_parent()], help='把译文逐条写回 language.aba（精确回填路径）')
     p_kb.add_argument('--mode', default='ja', choices=['ja', 'en', 'zh', 'tw'])
     p_kb.add_argument('--src', default=None)
     p_kb.add_argument('--tsv', default=None)
     p_kb.add_argument('--out', default=None)
     p_kb.add_argument('--pylibs', default=None)
-    p_kv = ksub.add_parser('verify', parents=[game_opt], help='校验重打包只改了目标列')
+    p_kv = ksub.add_parser('verify', parents=[_kces_parent()], help='校验重打包只改了目标列')
     p_kv.add_argument('--orig', default=None)
     p_kv.add_argument('--new', default=None)
     p_kv.add_argument('--tsv', default=None)
@@ -225,11 +248,17 @@ def main(argv=None):
         return 0
 
     if args.command == 'kces':
+        if args.kces_command == 'collect':
+            return kces.collect(args.kces, args.out, args.pylibs, args.split)
+        if args.kces_command == 'import':
+            return kces.import_legacy(args.kces, args.tsv, args.out, None, args.pylibs)
+        if args.kces_command == 'pair':
+            return kces.pair(args.tsv, args.raw, args.out)
         if args.kces_command == 'export':
-            return kces.export(args.game, args.out, args.pylibs)
+            return kces.export(args.kces, args.out, args.pylibs)
         if args.kces_command == 'build':
-            return kces.build(args.mode, args.game, args.src, args.tsv, args.out, args.pylibs)
-        return kces.verify(args.orig, args.new, args.tsv, args.out, args.pylibs, args.game)
+            return kces.build(args.mode, args.kces, args.src, args.tsv, args.out, args.pylibs)
+        return kces.verify(args.orig, args.new, args.tsv, args.out, args.pylibs, args.kces)
 
     if args.command == 'textures':
         if args.textures_command == 'manifest':

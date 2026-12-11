@@ -1,21 +1,34 @@
-"""CR EditSystem 的 I2 语言表：导出、回填、校验。
+"""CR EditSystem 的文案提取、译文入库与 language.aba 回填。
 
-language.aba 内含两套 LanguageSource：
-  set1   394 条  (分类/UI 词条)
-  set2 10919 条  (物品/服饰/饰品 名称与说明)
-语言列：ja / en / zh-CN / zh-TW
+编辑器是独立程序，和不共享任何文件。它的文案有三个来源：
 
-注意：编辑器不接受 zh-CN 语言码，启动后会改回 ja，所以回填的目标列是 ja。
+  1. I2 语言表（language.aba）—— 分类、按钮、说明、服饰名称与描述，量最大
+  2. UI 组件里序列化的日文      —— 弹窗标题、提示、下拉框选项
+  3. 程序集字面量                —— 配置界面的错误提示等硬编码文案
+
+运行期译文按"日文原文 → 中文"存入 `translations/zh-CN/kces_*.jsonl`，与本体同一套
+校验链。`language.aba` 里的 Term 只用来定位来源，不作为匹配键：I2 在缺译时按
+Fallback 回落到日文，交到 Text 上的仍是日文，所以按日文原文匹配即可。
+
+`export/build/verify` 是逐条精确回填 language.aba 的另一条路（需要改游戏文件），
+只在"同一句日文对应多个不同译法"这种按原文匹配分不清的场合才用。
 """
 import io
 import os
+import re
 import shutil
 import sys
 
-from .paths import BUILD_DIR, KCES_TSV, resolve_game_dir
+from .paths import BUILD_DIR, KCES_TSV, TRANS_DIR, resolve_kces_dir
 
-REL_ABA = os.path.join('kcesplg_crc3d3', 'GameData', 'assets', 'language.aba')
+REL_ABA = os.path.join('GameData', 'assets', 'language.aba')
+REL_MANAGED = os.path.join('CR EditSystem_Data', 'Managed')
+ASSEMBLY = 'Assembly-CSharp.dll'
 COLS = {'ja': 0, 'en': 1, 'zh': 2, 'tw': 3}
+
+KANA = re.compile(r'[\u3040-\u30ff]')
+CJK = re.compile(r'[\u3040-\u30ff\u4e00-\u9fff]')
+JUNK = re.compile(r'^[\s0-9\-+*/\\.,:;%#@!?~=_|<>\[\]{}()"\']+$')
 
 
 def _unitypy(pylibs=None):
@@ -49,13 +62,13 @@ def _iter_terms(env):
             yield o, tree
 
 
-def export(game_dir=None, outdir=None, pylibs=None):
+def export(kces_dir=None, outdir=None, pylibs=None):
     UnityPy = _unitypy(pylibs)
-    game_dir = game_dir or resolve_game_dir()
+    kces_dir = kces_dir or resolve_kces_dir()
     outdir = outdir or os.path.join(BUILD_DIR, 'kces')
     os.makedirs(outdir, exist_ok=True)
 
-    env = UnityPy.load(os.path.join(game_dir, REL_ABA))
+    env = UnityPy.load(os.path.join(kces_dir, REL_ABA))
     rows = []
     setinfo = []
     si = 0
@@ -113,9 +126,9 @@ def _load_tsv(path):
     return dst
 
 
-def build(mode='ja', game_dir=None, src=None, tsv=None, outdir=None, pylibs=None):
+def build(mode='ja', kces_dir=None, src=None, tsv=None, outdir=None, pylibs=None):
     UnityPy = _unitypy(pylibs)
-    game_dir = game_dir or resolve_game_dir()
+    kces_dir = kces_dir or resolve_kces_dir()
     if mode not in COLS:
         raise SystemExit('mode 只能是 ja/en/zh/tw')
     col = COLS[mode]
@@ -123,7 +136,7 @@ def build(mode='ja', game_dir=None, src=None, tsv=None, outdir=None, pylibs=None
     outdir = outdir or os.path.join(BUILD_DIR, 'kces')
     os.makedirs(outdir, exist_ok=True)
 
-    src = src or os.path.join(game_dir, REL_ABA)
+    src = src or os.path.join(kces_dir, REL_ABA)
     if not os.path.exists(src):
         raise SystemExit('找不到 language.aba：' + src)
 
@@ -172,9 +185,9 @@ def build(mode='ja', game_dir=None, src=None, tsv=None, outdir=None, pylibs=None
     return 0
 
 
-def verify(orig=None, new=None, tsv=None, outdir=None, pylibs=None, game_dir=None):
+def verify(orig=None, new=None, tsv=None, outdir=None, pylibs=None, kces_dir=None):
     UnityPy = _unitypy(pylibs)
-    orig = orig or os.path.join(resolve_game_dir(game_dir), REL_ABA)
+    orig = orig or os.path.join(resolve_kces_dir(kces_dir), REL_ABA)
     new = new or os.path.join(BUILD_DIR, 'kces', 'language_ja.aba')
     tsv = tsv or KCES_TSV
     outdir = outdir or os.path.join(BUILD_DIR, 'kces')
@@ -225,3 +238,319 @@ def verify(orig=None, new=None, tsv=None, outdir=None, pylibs=None, game_dir=Non
     io.open(os.path.join(outdir, 'verify_ja_mode.txt'), 'w', encoding='utf-8', newline='\n').write('\n'.join(lines))
     print('ok_all =', ok_all, ' changed =', total_changed)
     return 0 if ok_all else 1
+
+
+# --------------------------------------------------------------- 文案收集与入库
+
+# UI 组件里承载日文文案的字段。mTerm 不在此列：那是 I2 的词条键，
+# 真正显示的文字来自 language.aba，键本身不需要翻译。
+UI_TEXT_FIELDS = ('m_Text', 'helpMessage', 'defaultMessage')
+DROPDOWN_NAME = 'dropdownSettingDatas'
+ASSET_EXTRA = ('globalgamemanagers',)
+
+
+def _editor_assets(kces_dir):
+    """编辑器没有 data.unity3d，资源是经典的 assets 文件加场景文件。"""
+    data = os.path.join(kces_dir, 'CR EditSystem_Data')
+    out = []
+    for name in sorted(os.listdir(data)):
+        if name.endswith('.assets') or name.startswith('level') or name in ASSET_EXTRA:
+            full = os.path.join(data, name)
+            if os.path.isfile(full):
+                out.append(full)
+    return out
+
+
+def _walk_strings(node, path, out, depth=0):
+    if depth > 6:
+        return
+    if isinstance(node, dict):
+        for k, v in node.items():
+            _walk_strings(v, path + '.' + str(k), out, depth + 1)
+    elif isinstance(node, list):
+        for v in node[:300]:
+            _walk_strings(v, path, out, depth + 1)
+    elif isinstance(node, str):
+        out.append((path, node))
+
+
+def _ui_literals(kces_dir, pylibs=None):
+    """序列化在 UI 组件里的日文。"""
+    UnityPy = _unitypy(pylibs)
+    try:
+        from UnityPy.helpers.TypeTreeGenerator import TypeTreeGenerator
+    except ImportError:
+        raise SystemExit('需要 TypeTreeGeneratorAPI：pip install -r tools/requirements.txt')
+
+    files = _editor_assets(kces_dir)
+    if not files:
+        raise SystemExit('编辑器资源文件没找到：' + os.path.join(kces_dir, 'CR EditSystem_Data'))
+    env = UnityPy.load(*files)
+    version = next(iter(env.objects)).assets_file.unity_version
+    gen = TypeTreeGenerator(version)
+    gen.load_local_game(kces_dir)
+    env.typetree_generator = gen
+
+    found = {}
+    for o in env.objects:
+        if o.type.name != 'MonoBehaviour':
+            continue
+        try:
+            tree = o.read_typetree()
+        except Exception:
+            continue
+        if not isinstance(tree, dict):
+            continue
+        pairs = []
+        _walk_strings(tree, '', pairs)
+        for path, value in pairs:
+            leaf = path.rsplit('.', 1)[-1]
+            if leaf in UI_TEXT_FIELDS:
+                pass
+            elif leaf == 'Name' and DROPDOWN_NAME in path:
+                pass
+            else:
+                continue
+            v = value.strip()
+            if len(v) < 2 or not CJK.search(v) or JUNK.match(v):
+                continue
+            found.setdefault(v, set()).add('ui')
+    return found
+
+
+def _code_literals(kces_dir):
+    """程序集里硬编码的日文。只认带假名的行，纯汉字多半是数据键或单字标签。"""
+    from . import codestrings
+    path = os.path.join(kces_dir, REL_MANAGED, ASSEMBLY)
+    if not os.path.exists(path):
+        return {}
+    data, streams = codestrings._parse_pe_streams(path)
+    off, size = streams.get('#US', (0, 0))
+    found = {}
+    for s in codestrings._read_us(data, off, size):
+        if not codestrings._plausible(s):
+            continue
+        v = s.strip()
+        if len(v) < 2 or not KANA.search(v) or JUNK.match(v):
+            continue
+        found.setdefault(v, set()).add('code')
+    return found
+
+
+def _translated_originals():
+    """已入库的日文原文（含本体的，跨产品同形文本可以直接复用）。"""
+    out = set()
+    if not os.path.isdir(TRANS_DIR):
+        return out
+    import json
+    for name in sorted(os.listdir(TRANS_DIR)):
+        if not name.endswith('.jsonl'):
+            continue
+        for line in io.open(os.path.join(TRANS_DIR, name), encoding='utf-8'):
+            line = line.strip()
+            if not line or line.startswith('#'):
+                continue
+            try:
+                out.add(json.loads(line)['original'])
+            except Exception:
+                pass
+    return out
+
+
+def _term_table(kces_dir, pylibs=None):
+    """Term -> (ja, zh)。"""
+    UnityPy = _unitypy(pylibs)
+    env = UnityPy.load(os.path.join(kces_dir, REL_ABA))
+    out = {}
+    for _o, tree in _iter_terms(env):
+        for t in tree['mTerms']:
+            if not isinstance(t, dict):
+                continue
+            langs = list(t.get('Languages') or [])
+            while len(langs) < 4:
+                langs.append('')
+            out[t.get('Term') or ''] = ((langs[0] or '').strip(), (langs[2] or '').strip())
+    return out
+
+
+def import_legacy(kces_dir=None, tsv=None, out=None, outdir=None, pylibs=None):
+    """把旧的 Term→中文 表折成 日文→中文 的 JSONL。
+
+    旧实现把中文写进 language.aba 的日语列，译文以 Term 为键保存。现在运行期按
+    日文原文匹配，所以要借 language.aba 翻译一遍键名。同一句日文对应多个不同译法
+    时报出来，由人工裁决。
+    """
+    kces_dir = kces_dir or resolve_kces_dir()
+    tsv = tsv or KCES_TSV
+    out = out or os.path.join(TRANS_DIR, 'kces_legacy.jsonl')
+    outdir = outdir or os.path.join(BUILD_DIR, 'kces')
+    os.makedirs(outdir, exist_ok=True)
+
+    terms = _term_table(kces_dir, pylibs)
+    pick = {}
+    conflict = {}
+    miss_term = []
+    miss_ja = []
+    for term, zh in _load_tsv(tsv).items():
+        if term not in terms:
+            miss_term.append(term)
+            continue
+        ja, official = terms[term]
+        if not ja:
+            miss_ja.append(term)
+            continue
+        # 旧表里的换行是字面量 \n，运行期拿到的是真实换行
+        ja = _unesc_nl(ja)
+        zh = _unesc_nl(zh).rstrip('\r\n')
+        if ja in pick and pick[ja] != zh:
+            conflict.setdefault(ja, {pick[ja]}).add(zh)
+            continue
+        pick[ja] = zh
+
+    with io.open(out, 'w', encoding='utf-8', newline='\n') as f:
+        import json
+        for ja in sorted(pick):
+            f.write(json.dumps({'original': ja, 'text': pick[ja]}, ensure_ascii=False) + '\n')
+
+    lines = ['# 旧译文表折算报告', '',
+             '  Term 总数      : %d' % len(_load_tsv(tsv)),
+             '  折成日文键      : %d' % len(pick),
+             '  同文异义（弃用后者）: %d' % len(conflict),
+             '  Term 在语言表里没有 : %d' % len(miss_term),
+             '  Term 的日语列为空   : %d' % len(miss_ja)]
+    io.open(os.path.join(outdir, 'import_report.txt'), 'w', encoding='utf-8', newline='\n').write('\n'.join(lines))
+    print('\n'.join(lines))
+    for ja, zhs in list(conflict.items())[:10]:
+        print('  冲突 %r -> %s' % (ja, ' / '.join(sorted(zhs))))
+    print('->', out)
+    return 0
+
+
+def collect(kces_dir=None, outdir=None, pylibs=None, split=0):
+    """扫描三个来源，产出可译清单。已入库的原文会被跳过。"""
+    kces_dir = kces_dir or resolve_kces_dir()
+    outdir = outdir or os.path.join(BUILD_DIR, 'kces')
+    os.makedirs(outdir, exist_ok=True)
+
+    terms = _term_table(kces_dir, pylibs)
+    pending = {}
+    for term, (ja, zh) in terms.items():
+        if ja and not zh and CJK.search(ja):
+            pending.setdefault(ja, []).append(term)
+
+    print('语言表：Term %d 个，待译 %d 个（去重后 %d 句）' % (len(terms), sum(len(v) for v in pending.values()), len(pending)))
+
+    ui = _ui_literals(kces_dir, pylibs)
+    print('界面序列化文本：%d 条' % len(ui))
+    code = _code_literals(kces_dir)
+    print('程序集字面量：  %d 条' % len(code))
+
+    merged = {}
+    for src in (pending, ui, code):
+        for text, kinds in src.items():
+            item = merged.setdefault(text, {'kinds': set(), 'terms': []})
+            item['kinds'].update(kinds if isinstance(kinds, set) else ['term'])
+            if isinstance(kinds, list):
+                item['terms'] = kinds
+    done = _translated_originals()
+    todo = sorted((t for t in merged if t not in done), key=lambda s: (len(s), s))
+
+    with io.open(os.path.join(outdir, 'kces_sources.tsv'), 'w', encoding='utf-8', newline='\n') as f:
+        f.write('# 原文\t来源\tTerm\n')
+        for text in sorted(merged, key=lambda s: (len(s), s)):
+            kinds = '+'.join(sorted(merged[text]['kinds']))
+            f.write(_esc(text) + '\t' + kinds + '\t' + _esc(';'.join(merged[text]['terms'][:3])) + '\n')
+
+    with io.open(os.path.join(outdir, 'kces_todo.tsv'), 'w', encoding='utf-8', newline='\n') as f:
+        f.write('# 原文\t译文\n')
+        for text in todo:
+            f.write(_esc(text) + '\t\n')
+
+    lines = ['# 角色编辑器文案收集',
+             '',
+             '  来源合计（去重）: %d' % len(merged),
+             '  已入库           : %d' % (len(merged) - len(todo)),
+             '  待译             : %d' % len(todo)]
+    io.open(os.path.join(outdir, 'collect_report.txt'), 'w', encoding='utf-8', newline='\n').write('\n'.join(lines))
+    print('\n'.join(lines))
+    print('待译清单 ->', os.path.join(outdir, 'kces_todo.tsv'))
+    for text in todo[:10]:
+        print('  ', repr(text[:60]))
+
+    if split > 0:
+        _write_batches(todo, outdir, split)
+    return 0
+
+
+def _write_batches(todo, outdir, size):
+    """切批给译者：批内是纯原文，一行一条。换行与制表符保持 TSV 转义写法。"""
+    bdir = os.path.join(outdir, 'batches')
+    if os.path.isdir(bdir):
+        for name in os.listdir(bdir):
+            os.remove(os.path.join(bdir, name))
+    os.makedirs(bdir, exist_ok=True)
+
+    n = 0
+    for start in range(0, len(todo), size):
+        n += 1
+        chunk = todo[start:start + size]
+        base = os.path.join(bdir, 'k_%03d' % n)
+        with io.open(base + '.tsv', 'w', encoding='utf-8', newline='\n') as f:
+            f.write('# 原文\t译文\n')
+            for text in chunk:
+                f.write(_esc(text) + '\t\n')
+        with io.open(base + '.txt', 'w', encoding='utf-8', newline='\n') as f:
+            for text in chunk:
+                f.write(_esc(text) + '\n')
+    print('%d 条切成 %d 批（每批 %d）-> %s' % (len(todo), n, size, bdir))
+    return n
+
+
+def pair(tsv=None, raw=None, out=None, outdir=None):
+    """把纯译文与待译清单配对成 JSONL，校验不过就不落盘。"""
+    from .pairing import ENGINE_TOKEN, read_plain_lines, validate, write_jsonl
+
+    tsv = tsv or os.path.join(BUILD_DIR, 'kces', 'kces_todo.tsv')
+    if not os.path.exists(tsv):
+        raise SystemExit('找不到待译清单：%s（先运行 kces collect）' % tsv)
+    if not raw:
+        raise SystemExit('缺少 --raw：译好的纯文本文件（一行对一行）')
+    if not os.path.exists(raw):
+        raise SystemExit('找不到译文：' + raw)
+
+    src = []
+    for line in io.open(tsv, encoding='utf-8'):
+        line = line.rstrip('\n')
+        if not line or line.startswith('#'):
+            continue
+        src.append(_unesc(line.split('\t')[0]))
+
+    dst = [_unesc(x) for x in read_plain_lines(raw)]
+    problems = validate(src, dst, allow_same=True, token_pattern=ENGINE_TOKEN)
+    if problems:
+        print('校验失败，未生成 JSONL：')
+        for p in problems:
+            print('  -', p)
+        return 1
+
+    if not out:
+        import re
+        existing = [f for f in os.listdir(TRANS_DIR) if re.fullmatch(r'kces_(\d+)\.jsonl', f)]
+        nxt = max((int(re.search(r'(\d+)', f).group(1)) for f in existing), default=0) + 1
+        out = os.path.join(TRANS_DIR, 'kces_%03d.jsonl' % nxt)
+    if not out.endswith('.jsonl'):
+        out += '.jsonl'
+
+    n = write_jsonl(out, src, dst)
+    print('%d 条 -> %s' % (n, os.path.basename(out)))
+    return 0
+
+
+def _unesc(s):
+    return (s.replace('\\t', '\t').replace('\\r', '\r').replace('\\n', '\n')
+             .replace('\\\\', '\\'))
+
+
+def _unesc_nl(s):
+    """只还原换行转义，不碰反斜杠本身：译文里可能有正当的反斜杠。"""
+    return s.replace('\\r\\n', '\n').replace('\\n', '\n').replace('\\r', '\r')

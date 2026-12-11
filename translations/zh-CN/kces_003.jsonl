@@ -1,0 +1,200 @@
+{"original": "プリセット保存処理", "text": "预设保存处理"}
+{"original": "プリセット名変更:", "text": "预设名更改:"}
+{"original": "プリセット読み確認", "text": "预设读取确认"}
+{"original": "ボックス分割数変更", "text": "盒分割数更改"}
+{"original": "房変形コピー:成功", "text": "发束变形复制:成功"}
+{"original": "手動: 例外で中断", "text": "手动: 因异常中断"}
+{"original": "折りたたみ確認表示", "text": "折叠确认显示"}
+{"original": "段階（最大７段階）", "text": "阶段（最多7阶段）"}
+{"original": "表情がありません。", "text": "没有表情。"}
+{"original": "選択肢の範囲外です", "text": "选项超出范围"}
+{"original": "(データが不正です)", "text": "(数据无效)"}
+{"original": "Maidが未設定です", "text": "女仆未设置"}
+{"original": "UI戻る (Esc)", "text": "UI返回 (Esc)"}
+{"original": "X座標の値が不正です", "text": "X坐标值无效"}
+{"original": "Y座標の値が不正です", "text": "Y坐标值无效"}
+{"original": "] は存在しません。", "text": "] 不存在。"}
+{"original": "]が保存されています", "text": "]已保存"}
+{"original": "]が表示されています", "text": "]正在显示"}
+{"original": "kcmenuが空です", "text": "kcmenu为空"}
+{"original": "▼ 拡大 サブモード", "text": "▼ 放大 子模式"}
+{"original": "▼ 縮小 サブモード", "text": "▼ 缩小 子模式"}
+{"original": "が開けませんでした。", "text": "无法打开。"}
+{"original": "はありませんでした。", "text": "没有。"}
+{"original": "めくれスカートはだけ", "text": "裙摆掀起敞露"}
+{"original": "よろしいでしょうか?", "text": "确定吗?"}
+{"original": "アセット管理配列に「", "text": "资源管理数组中「"}
+{"original": "エクスポート中...", "text": "导出中..."}
+{"original": "オンラインマニュアル", "text": "在线手册"}
+{"original": "カットオフのみ利用。", "text": "仅使用裁切。"}
+{"original": "カラーバリエーション", "text": "颜色变体"}
+{"original": "サブメニューファイル", "text": "子菜单文件"}
+{"original": "ハイライト周りの影色", "text": "高光周围的阴影色"}
+{"original": "パネルロード:{0}", "text": "面板加载:{0}"}
+{"original": "パーツ変更処理中です", "text": "正在处理配件变更"}
+{"original": "ファイル名が不正です", "text": "文件名无效"}
+{"original": "ボーンがありません。", "text": "没有骨骼。"}
+{"original": "モーションkag :", "text": "动作kag :"}
+{"original": "右側に房がありません", "text": "右侧没有发束"}
+{"original": "左側に房がありません", "text": "左侧没有发束"}
+{"original": "房変形ペースト:成功", "text": "发束变形粘贴:成功"}
+{"original": "物理定義ヘッダー不正", "text": "物理定义头无效"}
+{"original": "]が存在しませんでした", "text": "]不存在"}
+{"original": "]が指定されていません", "text": "]未指定"}
+{"original": "kcmenuが不正です", "text": "kcmenu无效"}
+{"original": "presetファイル[", "text": "预设文件["}
+{"original": "▼ カット サブモード", "text": "▼ 剪切 子模式"}
+{"original": "▼ ロール パラメータ", "text": "▼ 滚动 属性"}
+{"original": "▼ 消しゴム 円サイズ", "text": "▼ 橡皮擦 圆形尺寸"}
+{"original": "が読み込めませんでした", "text": "无法读取"}
+{"original": "に無い為、無視します。", "text": "中不存在，故忽略。"}
+{"original": "はセットアップ済みです", "text": "已完成设置"}
+{"original": "は既に起動しています。", "text": "已在运行。"}
+{"original": "は設定されていません。", "text": "未设置。"}
+{"original": "を保存できませんでした", "text": "保存失败"}
+{"original": "を書き出せませんでした", "text": "导出失败"}
+{"original": "を読み込めませんでした", "text": "读取失败"}
+{"original": "オーディオ初期化エラー", "text": "音频初始化错误"}
+{"original": "フォルダを生成します:", "text": "将创建文件夹:"}
+{"original": "予約番号該当データ無し", "text": "预约编号无对应数据"}
+{"original": "全部脱ぐmenuがない", "text": "没有全部脱下的菜单"}
+{"original": "規約不同意 -> 戻る", "text": "不同意条款 -> 返回"}
+{"original": "(KCES2髪は非対応)", "text": "(KCES2头发不支持)"}
+{"original": "(開始できませんでした)", "text": "(无法开始)"}
+{"original": "--- システム ---", "text": "--- 系统 ---"}
+{"original": "]がみつかりませんでした", "text": "]未找到"}
+{"original": "]が見つかりませんでした", "text": "]未找到"}
+{"original": "]が読み込めませんでした", "text": "]无法读取"}
+{"original": "]のマスクテクスチャー[", "text": "]的遮罩贴图["}
+{"original": "]を削除できませんでした", "text": "]删除失败"}
+{"original": "_sub がありません。", "text": "_sub 不存在。"}
+{"original": "」が見つかりませんでした", "text": "」未找到"}
+{"original": "てきとうな一時テクスチャ", "text": "任意临时贴图"}
+{"original": "に無い為、分割しません。", "text": "中不存在，故不分割。"}
+{"original": "の情報取得に失敗しました", "text": "的信息获取失败"}
+{"original": "の間でなければいけません", "text": "之间"}
+{"original": "はいません。スロット番号", "text": "不存在。槽位编号"}
+{"original": "は見つかりませんでした。", "text": "未找到。"}
+{"original": "めくれスカート後ろはだけ", "text": "裙摆后侧掀起敞露"}
+{"original": "エクスポート髪削除失敗:", "text": "导出头发删除失败:"}
+{"original": "エクスポート髪削除完了:", "text": "导出头发删除完成:"}
+{"original": "プリセット数が不正です。", "text": "预设数量无效。"}
+{"original": "右から左脱ぎ パンツ股間", "text": "从右向左脱 内裤裆部"}
+{"original": "変換できないマテリアル。", "text": "无法转换的材质。"}
+{"original": "左から右脱ぎ パンツ股間", "text": "从左向右脱 内裤裆部"}
+{"original": "無所属の房が残っています", "text": "仍有未归属的发束"}
+{"original": "試着パーツ登録 zip=", "text": "试穿配件注册 zip="}
+{"original": "--- モード切替 ---", "text": "--- 模式切换 ---"}
+{"original": "4回方式(サブカメラ4回)", "text": "4次方式(子相机4次)"}
+{"original": "HairMakeモード終了", "text": "HairMake模式结束"}
+{"original": "HairMakeモード開始", "text": "HairMake模式开始"}
+{"original": "SnapShot適用中です", "text": "正在应用SnapShot"}
+{"original": "] が見つかりませんでした", "text": "] 未找到"}
+{"original": "] 指定MPNが不正です。", "text": "] 指定MPN无效。"}
+{"original": "]が読み込めませんでした。", "text": "]无法读取。"}
+{"original": "]の画像が開けませんでした", "text": "]的图片无法打开"}
+{"original": "]の読み込みに失敗しました", "text": "]读取失败"}
+{"original": "listSubProp に", "text": "listSubProp 中"}
+{"original": "mix_hairが不正です", "text": "mix_hair无效"}
+{"original": "▼ シルエット パラメータ", "text": "▼ 轮廓 属性"}
+{"original": "▼ シルエット プリセット", "text": "▼ 轮廓 预设"}
+{"original": "」の読み込みに失敗しました", "text": "」读取失败"}
+{"original": "にセーブデータが存在しない", "text": "中不存在存档数据"}
+{"original": "のParseに失敗しました", "text": "的解析失败"}
+{"original": "エクスポート (KCES)", "text": "导出 (KCES)"}
+{"original": "カテゴリ名翻訳：Term[", "text": "分类名翻译：Term["}
+{"original": "キー配列の長さが足りません", "text": "键数组长度不足"}
+{"original": "スライダーはもうありません", "text": "没有更多滑块"}
+{"original": "ファイルが見つかりません:", "text": "未找到文件:"}
+{"original": "対象マテリアルが不正です。", "text": "目标材质无效。"}
+{"original": "表情がありません。tag=", "text": "没有表情。tag="}
+{"original": "装着解除に失敗しました (", "text": "解除佩戴失败 ("}
+{"original": "透過(CRC3D3で有効)", "text": "透明(在CRC3D3中有效)"}
+{"original": "EyeToCam 目線タイプ", "text": "EyeToCam 视线类型"}
+{"original": "KAGのヘッダーが不正です。", "text": "KAG头无效。"}
+{"original": "Tooltip表示エラー：[", "text": "Tooltip显示错误：["}
+{"original": "]が読み込まれませんでした。", "text": "]未能读取。"}
+{"original": "▼ 変形ボックス 分割数変更", "text": "▼ 变形盒 分割数更改"}
+{"original": "」は登録されていませんでした", "text": "」未注册"}
+{"original": "を読めない為、分割しません。", "text": "无法读取，故不分割。"}
+{"original": "エクスポートの載せ替え失敗:", "text": "导出替换失败:"}
+{"original": "エクスポート髪ではありません", "text": "不是导出头发"}
+{"original": "プリセットを読み込みますか？", "text": "是否读取预设？"}
+{"original": "ボーン数が一致していません。", "text": "骨骼数量不一致。"}
+{"original": "ユニットにnullが渡された", "text": "单元被传入null"}
+{"original": "不正なColliderです。", "text": "Collider无效。"}
+{"original": "別のImportが進行中です", "text": "另一个Import正在进行中"}
+{"original": "未登録　キャラクターID:[", "text": "未登录　角色ID:["}
+{"original": "無限色のヘッダーが不正です。", "text": "无限色的头无效。"}
+{"original": "物理体親ボーンがありません。", "text": "没有物理体父骨骼。"}
+{"original": "肥満(KCES2衣装で有効)", "text": "肥胖(在KCES2服装中有效)"}
+{"original": "試着パーツ登録解除 zip=", "text": "试穿配件注册解除 zip="}
+{"original": "透明度変更するUnitがない", "text": "没有可更改透明度的单元"}
+{"original": "]は有効なMPNではありません", "text": "]不是有效的MPN"}
+{"original": "saveIndexが0以下です", "text": "saveIndex小于等于0"}
+{"original": "▼ 変形ボックス ボックス範囲", "text": "▼ 变形盒 盒范围"}
+{"original": "アタッチポイントがありません。", "text": "没有附着点。"}
+{"original": "インターネット機能：ポート番号", "text": "网络功能：端口号"}
+{"original": "オーディオ機能が利用できません", "text": "音频功能不可用"}
+{"original": "スロット名がみつかりません。：", "text": "未找到槽位名。："}
+{"original": "以降このダイアログを表示しない", "text": "以后不再显示此对话框"}
+{"original": "房数が不正です {0}/{1}", "text": "发束数量无效 {0}/{1}"}
+{"original": "手動: カメラの描画サイズが0", "text": "手动: 相机绘制尺寸为0"}
+{"original": "登録済み　キャラクターID:[", "text": "已登录　角色ID:["}
+{"original": "耳（スライダー系）\n実装予定地", "text": "耳（滑块类）\n预定实现处"}
+{"original": "髪ボーングループがありません。", "text": "没有头发骨骼组。"}
+{"original": "髪ボーン検索タイプが不正です。", "text": "头发骨骼搜索类型无效。"}
+{"original": "KCES連携オンラインマニュアル", "text": "KCES联动在线手册"}
+{"original": "]のindex情報が存在しません", "text": "]的index信息不存在"}
+{"original": "]はセットに含まれない子アイテム", "text": "]是不包含在套装中的子项目"}
+{"original": "]は現在のMPNには存在しません", "text": "]在当前MPN中不存在"}
+{"original": "harimakesaveが空です", "text": "harimakesave为空"}
+{"original": "intのParseに失敗しました", "text": "int解析失败"}
+{"original": "アクセ移動は同時に1つのみです。", "text": "饰品移动同时只能1个。"}
+{"original": "クライアントから切断されました。", "text": "已从客户端断开连接。"}
+{"original": "コライダー読み込みエラー:{0}", "text": "碰撞体读取错误:{0}"}
+{"original": "シルエットプリセットデータ設定:", "text": "轮廓预设数据设置:"}
+{"original": "メイド数がバイナリデータと不一致", "text": "女仆数量与二进制数据不一致"}
+{"original": "上書きエクスポート (KCES)", "text": "覆盖导出 (KCES)"}
+{"original": "小カテゴリがみつかりませんでした", "text": "未找到小分类"}
+{"original": "未だキャラがロードさていません。", "text": "角色尚未加载。"}
+{"original": "物理Colliderヘッダー不正", "text": "物理Collider头无效"}
+{"original": "現在の背景に{0}は存在しません", "text": "当前背景中不存在{0}"}
+{"original": "瞳スロットが取得できませんでした", "text": "无法获取瞳孔槽位"}
+{"original": "輪郭（スライダー系）\n実装予定地", "text": "轮廓（滑块类）\n预定实现处"}
+{"original": "髪以外のカテゴリです ({0})", "text": "是头发以外的分类 ({0})"}
+{"original": "-workpathで渡されたパス「", "text": "-workpath 传入的路径「"}
+{"original": "BinaryLoadエラー:{0}", "text": "BinaryLoad错误:{0}"}
+{"original": "BinarySaveエラー:{0}", "text": "BinarySave错误:{0}"}
+{"original": "Clipが未だ生成されていません。", "text": "Clip尚未生成。"}
+{"original": "SCRIPTのヘッダーが不正です。", "text": "SCRIPT头无效。"}
+{"original": "]のメインカテゴリが見つかりません", "text": "]的主分类未找到"}
+{"original": "]の子として指定されているMPN[", "text": "]被指定为子项的MPN["}
+{"original": "byteのParseに失敗しました", "text": "byte解析失败"}
+{"original": "exportedGuidが不正です", "text": "exportedGuid无效"}
+{"original": "fade 3Dは実装一時停止中です", "text": "fade 3D 的实现暂停中"}
+{"original": "harimakesaveが不正です", "text": "harimakesave无效"}
+{"original": "kcmenuのファイル名が不正です", "text": "kcmenu的文件名无效"}
+{"original": "kcmenuの名前が重複しています", "text": "kcmenu的名称重复"}
+{"original": "longのParseに失敗しました", "text": "long解析失败"}
+{"original": "uintのParseに失敗しました", "text": "uint解析失败"}
+{"original": "×物理Collidersは空です。", "text": "×物理Colliders为空。"}
+{"original": "」に複数のシーンが含まれていました", "text": "」中包含多个场景"}
+{"original": "は不正です。キャラクター番号は1～", "text": "无效。角色编号为1～"}
+{"original": "アイテム数がバイナリデータと不一致", "text": "项目数量与二进制数据不一致"}
+{"original": "イベント数がバイナリデータと不一致", "text": "事件数量与二进制数据不一致"}
+{"original": "シルエットデータは今回の対象外です", "text": "轮廓数据不在本次范围内"}
+{"original": "プリセットを実行する配列が空です。", "text": "执行预设的数组为空。"}
+{"original": "メイド,もしくは男の指定が不正です", "text": "女仆,或男性的指定无效"}
+{"original": "メイドBodyヘッダーが不正です。", "text": "女仆Body头无效。"}
+{"original": "メイドその他のヘッダーが不正です。", "text": "女仆其他的头无效。"}
+{"original": "メインライトが設定されていません。", "text": "未设置主光源。"}
+{"original": "影の品質に無効な値が入力されました", "text": "阴影质量输入了无效值"}
+{"original": "手動: 視錐台内に透過対象の顔なし", "text": "手动: 视锥体内没有透明对象的面"}
+{"original": "決定は編集中にする必要があります。", "text": "确定必须在编辑中进行。"}
+{"original": "装着中Unitを特定できません (", "text": "无法确定佩戴中的Unit ("}
+{"original": "選択したプリセットを削除しますか？", "text": "是否删除选中的预设？"}
+{"original": "髪ボーン長さグループがありません。", "text": "没有头发骨骼长度组。"}
+{"original": "Animator が付いていません。", "text": "未附加Animator。"}
+{"original": "ColorのParseに失敗しました", "text": "Color解析失败"}
+{"original": "]のCRES2変換データがありません", "text": "]没有CRES2转换数据"}

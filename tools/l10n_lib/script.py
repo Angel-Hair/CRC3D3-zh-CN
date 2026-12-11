@@ -5,11 +5,11 @@ import os
 import re
 
 from .catalog import load_table
+from .pairing import STRIP, validate as validate_pair
 from .paths import BUILD_DIR, ROOT, TRANS_DIR, resolve_game_dir
 from .warc import parse_warc
 
 TAG = re.compile(r'\[[^\]]*\]|<[^>]*>|%[^%\s]{1,24}%')
-BRACKET = re.compile(r'\[[^\[\]\n]{1,60}\]')
 KANJI = re.compile(r'[\u4e00-\u9fff]')
 JP = re.compile(r'[\u3040-\u30ff\u4e00-\u9fff]')
 CODE_TAGGED = re.compile(
@@ -27,15 +27,9 @@ def tagged_kind(s):
     return 'text'
 
 
-def token_signature(s):
-    import collections
-    return collections.Counter(BRACKET.findall(s))
-
 SMALL_KANA = set('っゃゅょぁぃぅぇぉャュョァィゥェォ')
 JUNK = re.compile(r'^[\{\}\[\]\(\)\|<>=\*\+/\\…。、・\s]+$')
 CODE_WORDS = {'else', 'if', 'endif', 'br', 'clear', 'wait', 'end', 'return'}
-STRIP = re.compile(r'[\s…。、・！？!?ー~～「」『』,.\-—]+')
-STRUCT = '「」『』…！？'
 
 
 def is_trivial_moan(s):
@@ -338,25 +332,6 @@ def extract(arc, outdir=None, batch_size=800, only_missing=False, include_tagged
     return outdir
 
 
-def signature(s):
-    return tuple(s.count(c) for c in STRUCT)
-
-
-def find_shift(src, dst, window=12):
-    mism = [i for i in range(min(len(src), len(dst))) if signature(src[i]) != signature(dst[i])]
-    if not mism:
-        return None
-    run_start = mism[0]
-    prev = mism[0]
-    for i in mism[1:]:
-        if i - prev > 3:
-            run_start = i
-        elif i - run_start + 1 >= window:
-            return run_start
-        prev = i
-    return run_start if len(mism) >= window else None
-
-
 def batch_jsonl(src, prefix, size=400, outdir=None, only_missing=True):
     """把任意 JSONL（每行 {"text": ...}）切成 `pair` 能吃的批次。
 
@@ -421,31 +396,7 @@ def pair(batch_id, raw_path=None, out_name=None, batch_dir=None, unescape_newlin
         src = [_unesc(s) for s in src]
         dst = [_unesc(s) for s in dst]
 
-    problems = []
-    if len(src) != len(dst):
-        problems.append(f'行数不一致：原文 {len(src)} 行，译文 {len(dst)} 行')
-    empty = [i + 1 for i, d in enumerate(dst) if not d]
-    if empty:
-        problems.append(f'译文有 {len(empty)} 行为空：{empty[:10]}')
-    from .catalog import KANA
-    kana = [i + 1 for i, d in enumerate(dst) if KANA.search(d)]
-    if kana:
-        problems.append(f'译文含日文假名 {len(kana)} 行：{kana[:10]}')
-
-    # 占位符必须原样保留：数量与种类都按行比对
-    if len(src) == len(dst):
-        bad_tokens = [i + 1 for i in range(len(src)) if token_signature(src[i]) != token_signature(dst[i])]
-        if bad_tokens:
-            problems.append(f'占位符不一致 {len(bad_tokens)} 行：{bad_tokens[:10]}')
-
-    if len(src) == len(dst):
-        n_mis = sum(1 for i in range(len(src)) if signature(src[i]) != signature(dst[i]))
-        rate = n_mis / max(1, len(src))
-        if rate > 0.10:
-            shift = find_shift(src, dst)
-            problems.append(f'疑似行错位：结构失配 {n_mis}/{len(src)} = {rate:.1%}'
-                            + (f'，错位起点约第 {shift + 1} 行' if shift is not None else ''))
-
+    problems = validate_pair(src, dst)
     if problems:
         print('校验失败，未生成 JSONL：')
         for p in problems:
