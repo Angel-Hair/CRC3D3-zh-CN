@@ -57,7 +57,7 @@ MonoBehaviour 的类型树，必须用游戏自带的 Managed 程序集反向重
 画在贴图里的文字走另一条产线，命令都在 `textures` 下：
 
 ```
-python tools\l10n.py textures manifest                  # 扫游戏资源，生成 1.3.7 清单
+python tools\l10n.py textures manifest                  # 扫游戏资源，生成当前版本清单
 python tools\l10n.py textures check --src <交付目录>     # 校验尺寸/命名，列出未交付
 python tools\l10n.py textures build --src <交付目录>     # 生成 textures/ui-textures-zh.zip
 python tools\l10n.py textures deploy                    # 解到 dist（构建时会自动跑）
