@@ -1,0 +1,80 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    角色编辑器产物：Crc3d3KcesZh.dll。
+    编辑器（CR EditSystem.exe）是独立进程，和本体不共享任何文件，
+    所以这份产物单独打包、单独安装，源码与本体共用 Shared\。
+
+    与本体最大的差别：编辑器没有 TextMeshPro 界面文本、没有 KAG 剧情、
+    没有画在图里的界面文字，因此不需要字体图集、对白钩子与贴图产线。
+
+    游戏目录解析顺序与 tools/l10n_lib/paths.py、build/build.ps1 一致：
+      /p:KcesDir=... → 环境变量 CRC3D3_KCES_DIR → 仓库根 .kcespath → <GameDir>\kcesplg_crc3d3
+  -->
+
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <AssemblyName>Crc3d3KcesZh</AssemblyName>
+    <RootNamespace>Crc3d3.Zh.Kces</RootNamespace>
+    <LangVersion>7.3</LangVersion>
+    <Nullable>disable</Nullable>
+    <Version>0.5.0</Version>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <DebugType>none</DebugType>
+    <Deterministic>true</Deterministic>
+    <ContinuousIntegrationBuild>true</ContinuousIntegrationBuild>
+    <NoWarn>CS0618;CS0169;CS0649</NoWarn>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <RepoRoot Condition="'$(RepoRoot)' == ''">$(MSBuildThisFileDirectory)..</RepoRoot>
+    <GameDir Condition="'$(GameDir)' == '' and '$(CRC3D3_GAME_DIR)' != ''">$(CRC3D3_GAME_DIR)</GameDir>
+    <GameDir Condition="'$(GameDir)' == '' and Exists('$(RepoRoot)\.gamepath')">$([System.IO.File]::ReadAllText('$(RepoRoot)\.gamepath').Trim())</GameDir>
+    <GameDir Condition="'$(GameDir)' == ''">$(RepoRoot)\game</GameDir>
+
+    <KcesDir Condition="'$(KcesDir)' == '' and '$(CRC3D3_KCES_DIR)' != ''">$(CRC3D3_KCES_DIR)</KcesDir>
+    <KcesDir Condition="'$(KcesDir)' == '' and Exists('$(RepoRoot)\.kcespath')">$([System.IO.File]::ReadAllText('$(RepoRoot)\.kcespath').Trim())</KcesDir>
+    <KcesDir Condition="'$(KcesDir)' == ''">$(GameDir)\kcesplg_crc3d3</KcesDir>
+
+    <BepInExDir Condition="'$(BepInExDir)' == ''">$(GameDir)\BepInEx</BepInExDir>
+    <KcesManaged>$(KcesDir)\CR EditSystem_Data\Managed</KcesManaged>
+  </PropertyGroup>
+
+  <Target Name="CheckKcesDir" BeforeTargets="ResolveAssemblyReferences">
+    <Error Condition="!Exists('$(KcesManaged)\Unity.TextMeshPro.dll')"
+           Text="找不到角色编辑器程序集：$(KcesManaged)\Unity.TextMeshPro.dll。请用 /p:KcesDir=... 指定编辑器目录（含 &quot;CR EditSystem.exe&quot; 的那一层），或在仓库根建 .kcespath。" />
+    <Error Condition="!Exists('$(BepInExDir)\core\BepInEx.dll')"
+           Text="找不到 BepInEx：$(BepInExDir)\core\BepInEx.dll。编译只需本体那份 BepInEx 5；编辑器运行时装到编辑器自己的目录下。" />
+  </Target>
+
+  <ItemGroup>
+    <Compile Include="Shared\**\*.cs" />
+    <Compile Include="Kces\**\*.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- BepInEx 与 Harmony 只用于编译，运行时由编辑器自己的 BepInEx 提供 -->
+    <Reference Include="BepInEx"><HintPath>$(BepInExDir)\core\BepInEx.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="0Harmony"><HintPath>$(BepInExDir)\core\0Harmony.dll</HintPath><Private>false</Private></Reference>
+
+    <Reference Include="UnityEngine"><HintPath>$(KcesManaged)\UnityEngine.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.CoreModule"><HintPath>$(KcesManaged)\UnityEngine.CoreModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.TextRenderingModule"><HintPath>$(KcesManaged)\UnityEngine.TextRenderingModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.UIModule"><HintPath>$(KcesManaged)\UnityEngine.UIModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.ImageConversionModule"><HintPath>$(KcesManaged)\UnityEngine.ImageConversionModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.UI"><HintPath>$(KcesManaged)\UnityEngine.UI.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Unity.TextMeshPro"><HintPath>$(KcesManaged)\Unity.TextMeshPro.dll</HintPath><Private>false</Private></Reference>
+  </ItemGroup>
+
+  <!-- 产物摊到 repo\dist\kces\BepInEx\plugins\Crc3d3KcesZh\ -->
+  <Target Name="CopyToDist" AfterTargets="Build">
+    <ItemGroup>
+      <OutFiles Include="$(TargetDir)$(AssemblyName).dll" />
+    </ItemGroup>
+    <Copy SourceFiles="@(OutFiles)"
+          DestinationFolder="$(RepoRoot)\dist\kces\BepInEx\plugins\Crc3d3KcesZh"
+          SkipUnchangedFiles="true" />
+  </Target>
+
+</Project>

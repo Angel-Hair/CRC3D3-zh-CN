@@ -50,6 +50,8 @@ namespace Crc3d3.Zh.Plugin
                 "预热字符集文件（相对插件 DLL 所在目录）。不存在则只预热当前场景里已出现的字符。");
             CfgVerbose = Config.Bind("Debug", "Verbose", false, "打印详细日志。");
 
+            Services.Version = PluginInfo.Version;
+
             if (!CfgEnabled.Value)
             {
                 Log.LogInfo("disabled by config; nothing patched.");

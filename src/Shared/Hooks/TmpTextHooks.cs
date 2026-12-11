@@ -428,7 +428,7 @@ namespace Crc3d3.Zh.Hooks
             }
             _nextPass = Time.unscaledTime + _passInterval;
             Services.Diag.SweepPasses++;
-            if (TextPlugin.Verbose)
+            if (Services.Verbose)
                 Services.Info("sweep(" + why + "): " + Services.Diag.SweepObjects + " object(s)");
         }
 

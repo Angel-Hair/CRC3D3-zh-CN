@@ -11,6 +11,6 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="Program.cs" />
-    <Compile Include="..\src\Core\*.cs" LinkBase="Core" />
+    <Compile Include="..\src\Shared\Core\*.cs" LinkBase="Core" />
   </ItemGroup>
 </Project>

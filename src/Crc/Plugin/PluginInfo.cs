@@ -12,6 +12,6 @@ namespace Crc3d3.Zh.Plugin
         public const string SpriteGuid = "crc3d3.uisprites";
         public const string SpriteName = "CRC3D3 Chinese UI Sprites";
 
-        public const string Version = "0.4.0";
+        public const string Version = "0.5.0";
     }
 }

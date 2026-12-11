@@ -1,26 +1,31 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+  <!--
+    主游戏产物：Crc3d3ChineseFont.dll（字体 + 文本 + 界面贴图）。
+    源码由两棵树组成：
+      Shared\  两套产物共用（纯逻辑、译文目录、dump、统计、TMP/UGUI 钩子、贴图替换）
+      Crc\     只属于本体的部分（KAG 对白、TMP 字体、主循环驱动、宿主）
+    角色编辑器那份见 Crc3d3Zh.Kces.csproj，它编 Shared\ 的另一半组合。
+  -->
+
   <PropertyGroup>
     <TargetFramework>netstandard2.1</TargetFramework>
     <AssemblyName>Crc3d3ChineseFont</AssemblyName>
     <RootNamespace>Crc3d3.ChineseFont</RootNamespace>
     <LangVersion>7.3</LangVersion>
     <Nullable>disable</Nullable>
-    <Version>0.4.0</Version>
+    <Version>0.5.0</Version>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <DebugType>none</DebugType>
     <Deterministic>true</Deterministic>
     <ContinuousIntegrationBuild>true</ContinuousIntegrationBuild>
     <NoWarn>CS0618;CS0169;CS0649</NoWarn>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
   </PropertyGroup>
 
   <!--
-    游戏目录：不再写死 <repo>\game。解析顺序与 tools/l10n_lib/paths.py、build/build.ps1 一致：
-      /p:GameDir=... → 环境变量 CRC3D3_GAME_DIR → 仓库根 .gamepath（一行绝对路径）→ <repo>\game
-    游戏文件不入库（见 .gitignore）。首次构建前请确认：
-      <GameDir>\CRC 3D 3.exe
-      <GameDir>\CRC 3D 3_Data\Managed\Unity.TextMeshPro.dll
-      <GameDir>\BepInEx\core\BepInEx.dll        （未装 BepInEx 时仅能编译，产物需自行放入游戏）
+    游戏目录解析顺序与 tools/l10n_lib/paths.py、build/build.ps1 一致：
+      /p:GameDir=... → 环境变量 CRC3D3_GAME_DIR → 仓库根 .gamepath → <repo>\game
   -->
   <PropertyGroup>
     <RepoRoot Condition="'$(RepoRoot)' == ''">$(MSBuildThisFileDirectory)..</RepoRoot>
@@ -37,6 +42,11 @@
     <Error Condition="!Exists('$(BepInExDir)\core\BepInEx.dll')"
            Text="找不到 BepInEx：$(BepInExDir)\core\BepInEx.dll。请先在游戏目录安装 BepInEx 5，并用 -GameDir/GameDir 指定同一个目录。" />
   </Target>
+
+  <ItemGroup>
+    <Compile Include="Shared\**\*.cs" />
+    <Compile Include="Crc\**\*.cs" />
+  </ItemGroup>
 
   <ItemGroup>
     <Reference Include="BepInEx"><HintPath>$(BepInExDir)\core\BepInEx.dll</HintPath><Private>false</Private></Reference>

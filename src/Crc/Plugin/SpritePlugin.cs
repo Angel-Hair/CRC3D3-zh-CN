@@ -53,6 +53,9 @@ namespace Crc3d3.Zh.Plugin
                 "把运行时见过的 sprite 名写到 dump\\sprite-names.txt（上限 2000 条），用于对账。");
             CfgVerbose = Config.Bind("Debug", "Verbose", false, "打印详细日志。");
 
+            Services.Version = PluginInfo.Version;
+            Services.SpriteVerbose = CfgVerbose.Value;
+
             if (!CfgEnabled.Value)
             {
                 Logger.LogInfo("disabled by config; nothing patched.");

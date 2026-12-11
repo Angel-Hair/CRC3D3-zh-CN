@@ -1,4 +1,5 @@
 {
-  "version": "0.4.0",
-  "sourceSha256": "14ecea4bf4931ea2ac06482b2e2381bc6bfd8c9f8f88b0df8be6cfe1c001254b"
+  "product": "crc",
+  "version": "0.5.0",
+  "sourceSha256": "4e58642b6c96610885ca3aa2354e1237e6fe629964d07d3fb6fb549aa5e9a48f"
 }

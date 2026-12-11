@@ -211,7 +211,7 @@ namespace Crc3d3.Zh.Sprites
                 if (!SpriteNames.TryResolve(_files, original.name, out file))
                 {
                     Services.Diag.SpriteMisses++;
-                    if (SpritePlugin.Verbose) Warn("no texture for sprite: " + original.name);
+                    if (Services.SpriteVerbose) Warn("no texture for sprite: " + original.name);
                     return original;
                 }
 
@@ -277,7 +277,7 @@ namespace Crc3d3.Zh.Sprites
                 _geometry[key] = geometry;
             }
             Services.Diag.SpriteHits++;
-            if (SpritePlugin.Verbose)
+            if (Services.SpriteVerbose)
                 Info("sprite replaced: " + key);
             return sprite;
         }
@@ -362,7 +362,7 @@ namespace Crc3d3.Zh.Sprites
             float ms = (Time.realtimeSinceStartup - started) * 1000f;
             if (ms > _sweepMsMax) _sweepMsMax = ms;
             Services.Diag.SpriteSweepMsMax = _sweepMsMax;
-            if (SpritePlugin.Verbose)
+            if (Services.SpriteVerbose)
                 Info(string.Format("sprite sweep({0}) {1:F2} ms", why, ms));
         }
 
@@ -393,7 +393,7 @@ namespace Crc3d3.Zh.Sprites
                 try
                 {
                     Services.Diag.WriteJson(Services.PluginDir, Services.Catalog,
-                        PluginInfo.Version, Services.Enabled);
+                        Services.Version, Services.Enabled);
                 }
                 catch
                 {

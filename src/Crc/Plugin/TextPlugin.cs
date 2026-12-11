@@ -52,6 +52,8 @@ namespace Crc3d3.Zh.Plugin
                 "文本没变的对象直接跳过。调大更省 CPU，调小能更早发现绕过钩子的界面。");
             CfgVerbose = Config.Bind("Debug", "Verbose", false, "打印详细日志。");
 
+            Services.Version = PluginInfo.Version;
+            Services.Verbose = CfgVerbose.Value;
             Services.Enabled = CfgEnabled.Value;
             Services.TranslateScript = CfgEnabled.Value && CfgTranslateScriptDialogue.Value;
 
