@@ -38,6 +38,7 @@ python tools/l10n.py textures check --src <目录>      # 校验交付：尺寸�
 python tools/l10n.py textures build --src <目录>      # 生成发货 zip 与状态表
 python tools/l10n.py textures deploy                 # 发货 zip -> dist
 python tools/l10n.py textures report                 # 覆盖率与一致性（CI 跑这个）
+python tools/l10n.py sprites refs                    # 哪些 sprite 还被组件引用（见 §7）
 ```
 
 判定规则：
@@ -87,7 +88,31 @@ python tools/l10n.py textures report                 # 覆盖率与一致性（C
 1. `textures manifest` 重扫；
 2. 看 `textures status` 相关报告里尺寸变化的图，需要重新嵌；
 3. `textures check --src <已有交付目录>`，尺寸不符会列出来；
-4. 重跑 `textures build` 与 `build\build.ps1 -Pack`。
+4. `sprites refs --baseline <旧版目录>` 看有没有图失去全部引用（见 §7）；
+5. 重跑 `textures build` 与 `build\build.ps1 -Pack`。
 
 sprite 改名或新增时，manifest 会跟着变；插件侧的别名规则只兜 `gacha→capsuletoy` 与 `_数字` 后缀，
 其余情况以 manifest 为准。
+
+## 7. 弃用核查（这张图还有界面在用吗）
+
+```powershell
+python tools\l10n.py sprites refs --baseline <旧版游戏目录>
+```
+
+工具统计每个 Sprite 在预制体与动画里被直接引用的次数，并与旧版对比。**不能只看引用数是否为零**：
+本作有一部分界面图是按资源路径在运行时加载的（图集 / Resources 预制体的依赖），预制体里
+没有指针，引用数天然就是 0。实测 477 个目标中 85 个属于这种情况，其中 57 张已发货的图在
+游戏里正常显示。
+
+判定只看变化：
+
+| 情况 | 判定 |
+|---|---|
+| 旧版有引用，新版为 0，且包里已无此图 | 确认弃用 |
+| 旧版有引用，新版为 0，图仍在包里 | 可疑，需实机确认 |
+| 两版都为 0 | 无法判定（多为运行时加载） |
+| 仅引用次数变化 | 无需处理 |
+
+工具会直接输出每条的判定；标「可疑」的，开 `Debug/DumpSpriteNames` 把对应界面点开一次，
+`dump/sprite-names.txt` 里没有出现即可确认弃用。

@@ -117,6 +117,7 @@ python tools\l10n.py script extract --only-missing --batch-size 360
 python tools\l10n.py ui export
 python tools\l10n.py code strings --missing
 python tools\l10n.py textures manifest      # 重扫 sprite 名与尺寸
+python tools\l10n.py sprites refs --baseline <旧版游戏目录>   # 哪些贴图失去全部引用（弃用）
 ```
 
 `--only-missing` / `--missing` 会跳过已有译文，只切出增量。

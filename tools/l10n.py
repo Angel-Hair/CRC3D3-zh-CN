@@ -11,6 +11,7 @@
   python tools/l10n.py script pair <batch-id> [--raw 译文.txt] [--out script_074.jsonl]
   python tools/l10n.py kces export|build|verify [--pylibs DIR]
   python tools/l10n.py textures manifest|check|build|deploy|report
+  python tools/l10n.py sprites refs [--baseline 旧版游戏目录]
 
 游戏目录不用写死，按下面的顺序自动解析（与 build/build.ps1 一致）：
   --game DIR → 环境变量 CRC3D3_GAME_DIR → 仓库根 .gamepath → game/ → 同级目录
@@ -21,7 +22,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from l10n_lib import charset, codestrings, csvtables, doctor, dump, kces, script, terms, unityui, uitextures, verify  # noqa: E402
+from l10n_lib import charset, codestrings, csvtables, doctor, dump, kces, script, spriterefs, terms, unityui, uitextures, verify  # noqa: E402
 
 GAME_HELP = ('游戏根目录（含 "CRC 3D 3.exe"）。默认自动解析：'
              '--game → 环境变量 CRC3D3_GAME_DIR → 仓库根 .gamepath → game/ → 同级目录')
@@ -156,6 +157,15 @@ def main(argv=None):
     p_td.add_argument('--out', default=None)
     xsub2.add_parser('report', help='校验发货包与清单一致（CI 用，不依赖游戏）')
 
+    p_spr = sub.add_parser('sprites', help='Sprite 引用核查（游戏更新后判定哪些贴图被弃用）')
+    sssub = p_spr.add_subparsers(dest='sprites_command', required=True)
+    p_sr = sssub.add_parser('refs', parents=[game_opt],
+                            help='扫描预制体/动画里对 sprite 的引用，可与旧版对比找弃用')
+    p_sr.add_argument('--baseline', default=None, metavar='DIR',
+                      help='旧版游戏目录；给出时输出「旧版有引用、新版没有」的弃用候选')
+    p_sr.add_argument('--out', default=None, help='输出目录（默认 build/gen/sprites）')
+    p_sr.add_argument('--verbose', action='store_true', help='打印每个包的扫描统计')
+
     args = parser.parse_args(argv)
 
     if args.command == 'doctor':
@@ -232,6 +242,10 @@ def main(argv=None):
         if args.textures_command == 'deploy':
             return uitextures.deploy(args.out or uitextures.DIST_TEXTURES)
         return uitextures.report()
+
+    if args.command == 'sprites':
+        if args.sprites_command == 'refs':
+            return spriterefs.run(args.game, args.baseline, args.out, args.verbose)
 
     parser.print_help()
     return 1

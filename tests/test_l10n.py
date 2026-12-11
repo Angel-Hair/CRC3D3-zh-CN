@@ -10,7 +10,7 @@ import unittest
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(REPO, 'tools'))
 
-from l10n_lib import catalog, csvtables, dump, paths, script, uitextures, verify  # noqa: E402
+from l10n_lib import catalog, csvtables, dump, paths, script, spriterefs, uitextures, verify  # noqa: E402
 
 WORK = os.path.join(REPO, '.tmp', 'py-tests')
 
@@ -327,6 +327,97 @@ class TestGameDirResolution(unittest.TestCase):
         os.environ[paths.ENV_GAME_DIR] = os.path.join(self.tmp, 'nope')
         with self.assertRaises(paths.GameDirNotFound):
             paths.resolve_game_dir(None, self.repo)
+
+
+class TestSpriteRefs(unittest.TestCase):
+    """spriterefs 的纯逻辑部分（不依赖 UnityPy / 游戏文件）。"""
+
+    def test_walk_pptrs_flat(self):
+        node = {'a': {'m_FileID': 1, 'm_PathID': 5}, 'b': 3}
+        self.assertEqual(spriterefs.walk_pptrs(node), [(1, 5)])
+
+    def test_walk_pptrs_nested_and_stop(self):
+        # PPtr 内部不再下钻；列表/字典都要遍历到
+        node = {'m_Objects': [{'m_Object': {'m_FileID': 0, 'm_PathID': 7}}, {'x': 1}],
+                'n': {'deep': [{'m_PathID': 9}]}}
+        self.assertEqual(sorted(spriterefs.walk_pptrs(node)), [(0, 7), (0, 9)])
+
+    def test_walk_pptrs_none(self):
+        self.assertEqual(spriterefs.walk_pptrs({'a': None}), [])
+
+    def test_target_base_name(self):
+        class Ext(object):
+            def __init__(self, path):
+                self.path = path
+
+        externals = [Ext('archive:/CAB-abc/CAB-abc'), Ext('sharedassets0.assets')]
+        self.assertEqual(spriterefs.target_base_name('data.unity3d', externals, 0), 'data.unity3d')
+        self.assertEqual(spriterefs.target_base_name('data.unity3d', externals, 1), 'CAB-abc')
+        self.assertEqual(spriterefs.target_base_name('data.unity3d', externals, 2), 'sharedassets0.assets')
+        # 越界/无 externals 时宁可漏计，不按 pathID 猜
+        self.assertIsNone(spriterefs.target_base_name('data.unity3d', externals, 3))
+        self.assertIsNone(spriterefs.target_base_name('data.unity3d', None, 1))
+
+    def test_target_base_name_file_name_attr(self):
+        class Ext(object):
+            def __init__(self):
+                self.fileName = 'sub/assets.assets'
+
+        self.assertEqual(spriterefs.target_base_name('x', [Ext()], 1), 'assets.assets')
+
+    def test_merge_canonical(self):
+        raw = {'gacha_button_back': 2, 'sns_button_check 1': 1, 'plain': 3}
+        merged = spriterefs.merge_canonical(raw)
+        self.assertEqual(merged['capsuletoy_button_back'], 2)
+        self.assertEqual(merged['sns_button_check_1'], 1)
+        self.assertEqual(merged['plain'], 3)
+
+    def test_classify_without_baseline(self):
+        manifest = {'a': {}, 'b': {}}
+        current = {'a': 2}
+        report = spriterefs.classify(manifest, current)
+        self.assertEqual(report['targets'], 2)
+        self.assertEqual(report['targets_referenced'], 1)
+        self.assertEqual([x[0] for x in report['targets_unreferenced']], ['b'])
+        self.assertEqual(report['lost'], [])
+
+    def test_classify_with_baseline(self):
+        manifest = {'a': {}, 'b': {}, 'c': {}}
+        baseline = {'a': 1, 'b': 1, 'c': 0, 'z': 4}
+        current = {'a': 2, 'b': 0, 'c': 1, 'y': 5}
+        report = spriterefs.classify(manifest, current, baseline, {'b': 'shipped'})
+        # z 不在清单里也要报：可能是被删掉/改名的资源
+        self.assertEqual([x[0] for x in report['lost']], ['b', 'z'])
+        self.assertEqual(report['lost'][0][2], 'shipped')
+        self.assertEqual(report['lost'][1][2], '')
+        self.assertEqual([x[0] for x in report['gained']], ['c', 'y'])
+        self.assertEqual([x[0] for x in report['count_changed']], ['a'])
+
+    def test_classify_asset_state(self):
+        """资源还在包里但引用归零，与资源被删要区分开。"""
+        manifest = {'still_here': {}, 'gone': {}, 'never_ref': {}}
+        baseline = {'still_here': 2, 'gone': 3, 'never_ref': 0}
+        current = {}
+        current_assets = {'still_here', 'never_ref'}
+        report = spriterefs.classify(manifest, current, baseline, {},
+                                     current_assets, {'still_here', 'gone'})
+        lost = {k: asset for k, _old, _st, asset in report['lost']}
+        self.assertEqual(lost['still_here'], 'present')   # 图还在、没人引用 → 典型弃用
+        self.assertEqual(lost['gone'], 'removed')         # 图都删了
+        self.assertEqual(len(report['lost']), 2)
+        self.assertEqual(report['assets'], 2)
+        # 无引用且从未被引用过的目标：asset 仍标 present
+        unref = {k: asset for k, _st, _old, asset in report['targets_unreferenced']}
+        self.assertEqual(unref['never_ref'], 'present')
+
+    def test_classify_without_asset_info(self):
+        report = spriterefs.classify({'x': {}}, {}, {'x': 1})
+        self.assertEqual(report['lost'][0][3], '')
+
+    def test_classify_gained_not_counted_as_lost(self):
+        report = spriterefs.classify({}, {'onlynew': 3}, {})
+        self.assertEqual(report['lost'], [])
+        self.assertEqual([x[0] for x in report['gained']], ['onlynew'])
 
 
 if __name__ == '__main__':

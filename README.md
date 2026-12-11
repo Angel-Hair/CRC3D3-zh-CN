@@ -116,7 +116,7 @@ BepInEx/
 |---|---|
 | `src/` | 插件源码（分层：Plugin / Core / Fonts / Hooks / Sprites） |
 | `translations/` | 译文与术语表 |
-| `tools/` | 统一 CLI（`l10n.py`）与 IL 查看器 |
+| `tools/` | 统一 CLI（`l10n.py`，含贴图引用核查）与 IL 查看器 |
 | `textures/` | 界面贴图：协作母版、1.3.7 清单、状态表、发货包 |
 | `docs/` | 技术文档 |
 | `dist/` | 安装脚本与编译产物（DLL 入库，CI 无游戏编不了） |
