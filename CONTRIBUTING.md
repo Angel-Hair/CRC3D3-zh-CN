@@ -14,7 +14,11 @@ pip install -r tools\requirements.txt      # UnityPy、lz4、fontTools、TypeTre
 `-GameDir` → `CRC3D3_GAME_DIR` → 仓库根 `.gamepath` → `game\` → 同级目录 的顺序自动查找。
 最省事的做法是建一次 `.gamepath`（`build\build.ps1 -GameDir "D:\games\crc3d3" -SaveGameDir`），
 之后所有命令都不用带路径；随时用 `python tools\l10n.py doctor` 自检。
-产物在 `dist/`，可直接覆盖到游戏根目录测试。
+
+角色编辑器是另一个程序，路径单独记在 `.kcespath`（`-KcesDir ... -SaveKcesDir`），
+默认会试 `<游戏目录>\kcesplg_crc3d3`。它不放进 `game\` 也能正常构建。
+
+产物在 `dist/`（本体）与 `dist/kces/`（编辑器），可直接覆盖到各自目录测试。
 
 ## 四类工作
 
@@ -37,6 +41,15 @@ python tools\l10n.py script extract --only-missing   # 剧本对白 + 右侧弹�
 
 只有**运行时才拼出来**的少数文本拿不到，靠实机 dump 收集：启动游戏，走到对应界面即可，
 未命中的原文会累积到 `dump/untranslated.txt`，用 `l10n.py dump analyze` 清洗成待译清单。
+
+**角色编辑器**单独一条产线，全程不用开游戏：
+
+```powershell
+python tools\l10n.py kces collect      # 扫描语言表/界面文本/程序集字面量，产出待译清单
+python tools\l10n.py kces pair --raw <译好的纯文本>
+```
+
+细节见 [`docs/kces.md`](docs/kces.md)。编辑器词条与本体高度重叠，术语一律以 `GLOSSARY.md` 为准。
 
 翻译产物写进 `translations/zh-CN/*.jsonl`，每行一条：
 
@@ -64,15 +77,16 @@ python tools\l10n.py textures deploy                   # 解到 dist
 
 ### 三、修插件
 
-`src/` 分层：
+两个产物、一个共享层：
 
 | 目录 | 职责 |
 |---|---|
-| `Plugin/` | 三个 BepInPlugin（字体 / 文本 / 贴图）、配置、`PluginHost` |
-| `Core/` | 译文目录、JSONL、归一化、sprite 名解析、dump、统计（纯 .NET，有单测） |
-| `Fonts/` | donor 字体、fallback 注入、预热、刷新 |
-| `Hooks/` | TMP、字体资产、KAG 对白、打字机、Image 贴图、周期驱动 |
-| `Sprites/` | 贴图加载、Synthetic Sprite 构造、缓存与统计 |
+| `src/Shared/` | 两个产物共用：译文目录与匹配器、JSONL、归一化、dump、统计、TMP/UGUI 文本钩子、贴图替换 |
+| `src/Crc/` | 只属于本体：三个 BepInPlugin（字体/文本/贴图）、KAG 对白、TMP 字体、主循环驱动、宿主 |
+| `src/Kces/` | 只属于编辑器：单一插件、legacy 字体替换、语言白名单、驱动 |
+
+共用源码由两个 csproj 各自编进自己的 DLL，不是共享一个程序集——BepInEx 插件要能单独装一个文件就生效。
+`src/Shared/` 里的代码不许引用 `src/Crc/` 或 `src/Kces/` 的任何类型，开关统一走 `Services`。
 
 改完跑：
 
@@ -87,11 +101,12 @@ build\build.ps1
 1. `BepInEx.cfg` 的 `HideManagerGameObject` 必须为 `true`
 2. 插件 `OnDestroy` 里绝不能调 `UnpatchSelf()`
 3. 贴图替换只换纹理、照抄原 Sprite 的 rect/pivot/PPU/border；尺寸对不上宁可不换，不能拉伸
+4. 编辑器那份不要建常驻 GameObject，只挂 Harmony 与静态事件
 
-原因与排障见 `docs/architecture.md` 的「两条运行时约束」。
+原因与排障见 `docs/architecture.md` 的「两条运行时约束」与 [`docs/kces.md`](docs/kces.md)。
 
-CI 里没有游戏文件，编不了 DLL，所以 `dist/` 里的编译产物是**随仓库提交**的。
-改过 `src/` 必须重新构建并一起提交，`python build/package.py --verify-source` 会校验。
+CI 里没有游戏文件，编不了 DLL，所以两个 `dist/` 下的编译产物都**随仓库提交**。
+改过 `src/` 必须重新构建并一起提交，`python build/package.py --verify-source` 会分别校验两份源码哈希。
 
 ### 四、补文档
 
@@ -104,6 +119,7 @@ CI 里没有游戏文件，编不了 DLL，所以 `dist/` 里的编译产物是*
 | `workflow.md` | 文本与贴图两条产线的完整流程 |
 | `font.md` | 方框成因与 donor 字体方案 |
 | `ui-textures.md` | 界面贴图：清单、校验、运行时替换与性能 |
+| `kces.md` | 角色编辑器：与本体差异、语言开关、字体方案、文案产线 |
 | `SUBAGENT-PLAYBOOK.md` | 大批量翻译的多级子代理编排经验 |
 
 ## 游戏更新后要做什么
@@ -128,6 +144,16 @@ python tools\l10n.py sprites refs --baseline <旧版游戏目录>   # 哪些贴�
   `AdvSystem.TextAnimation.StartAnimation`、`TMP_Text.set_text`、`Image.OnEnable`。改名了就得改插件。
 - `HideManagerGameObject` 是否仍为 `true`（升级包不动它，但重装 BepInEx 会重置）。
 - 贴图尺寸有没有变：`textures manifest` 重扫后跑 `textures check`，尺寸对不上的图会列出来，需要重新嵌。
+
+**角色编辑器**与本体同一个升级程序分发，但改动节奏不同：1.4.0 的编辑器部分只带了一个外观 DLC，
+语言表与程序集都没动，翻译量是 0。升级后：
+
+```powershell
+python tools\l10n.py kces collect      # 语言表或界面文本有变动会体现为待译条目
+```
+
+语言表被整体替换过还要重跑 `kces import`（它按词条键把旧译文折成日文原文，表一变结果就变）。
+编辑器的补丁点见 [`docs/kces.md`](docs/kces.md)。
 
 ## 术语规则（重要）
 
