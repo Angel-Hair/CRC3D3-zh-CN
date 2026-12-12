@@ -35,6 +35,7 @@ PRODUCTS = {
         'plugin_rel': os.path.join('BepInEx', 'plugins', 'Crc3d3ChineseFont'),
         'charset': 'crc3d3.charset.txt',
         'translation_prefix': None,      # 全部译文
+        'translation_exclude': 'kces_',  # 角色编辑器那批只发给编辑器
         'textures': True,
         'readme': 'README.md',
         'scripts_from': 'dist',
@@ -48,6 +49,7 @@ PRODUCTS = {
         'plugin_rel': os.path.join('BepInEx', 'plugins', 'Crc3d3KcesZh'),
         'charset': None,
         'translation_prefix': 'kces_',   # 只要编辑器那批
+        'translation_exclude': None,
         'textures': False,
         'readme': os.path.join('docs', 'kces-readme.md'),
         'scripts_from': os.path.join('dist', 'kces'),
@@ -126,10 +128,12 @@ def verify_source(products):
 
 
 def pick_translations(product):
-    prefix = PRODUCTS[product]['translation_prefix']
+    cfg = PRODUCTS[product]
     names = sorted(f for f in os.listdir(TRANS_SRC) if f.endswith('.jsonl'))
-    if prefix:
-        names = [f for f in names if f.startswith(prefix)]
+    if cfg['translation_prefix']:
+        names = [f for f in names if f.startswith(cfg['translation_prefix'])]
+    if cfg['translation_exclude']:
+        names = [f for f in names if not f.startswith(cfg['translation_exclude'])]
     if not names:
         raise SystemExit('%s 没有可打包的译文：%s' % (product, TRANS_SRC))
     return names

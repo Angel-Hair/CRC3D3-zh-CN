@@ -26,6 +26,7 @@ CHARSET = os.path.join(ROOT, 'src', 'crc3d3.charset.txt')
 GLOSSARY = os.path.join(ROOT, 'translations', 'GLOSSARY.md')
 STRICT_TERMS = os.path.join(ROOT, 'translations', 'terms_strict.tsv')
 KCES_TSV = os.path.join(ROOT, 'translations', 'kces_zh_short.tsv')
+KCES_OVERRIDES = os.path.join(ROOT, 'translations', 'kces_overrides.tsv')
 
 GAME_EXE = 'CRC 3D 3.exe'
 GAMEPATH_NAME = '.gamepath'

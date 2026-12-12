@@ -137,10 +137,16 @@ def main(argv=None):
     p_kces = sub.add_parser('kces', help='角色编辑器（CR EditSystem）汉化')
     ksub = p_kces.add_subparsers(dest='kces_command', required=True)
     p_kc = ksub.add_parser('collect', parents=[_kces_parent()],
-                           help='扫描语言表 / 界面文本 / 程序集字面量，产出待译清单')
+                           help='扫描语言表 / 界面文本 / 程序集字面量 / 运行期 dump，产出待译清单')
     p_kc.add_argument('--out', default=None)
     p_kc.add_argument('--pylibs', default=None)
     p_kc.add_argument('--split', type=int, default=200, help='每批条数；0 表示不切批')
+    p_kc.add_argument('--dump', default=None, help='运行期 dump/untranslated.txt；离线三源拿不到的拼接文本靠它补')
+    p_ks = ksub.add_parser('sync', parents=[_kces_parent()],
+                           help='把本体已有的译法搬进编辑器包，只留真正需要新翻的缺口')
+    p_ks.add_argument('--out', default=None)
+    p_ks.add_argument('--pylibs', default=None)
+    p_ks.add_argument('--dump', default=None)
     p_ki = ksub.add_parser('import', parents=[_kces_parent()],
                            help='把旧的 Term→中文 表折成 日文→中文 的 JSONL')
     p_ki.add_argument('--tsv', default=None)
@@ -249,7 +255,9 @@ def main(argv=None):
 
     if args.command == 'kces':
         if args.kces_command == 'collect':
-            return kces.collect(args.kces, args.out, args.pylibs, args.split)
+            return kces.collect(args.kces, args.out, args.pylibs, args.split, args.dump)
+        if args.kces_command == 'sync':
+            return kces.sync(args.kces, args.out, args.pylibs, args.dump)
         if args.kces_command == 'import':
             return kces.import_legacy(args.kces, args.tsv, args.out, None, args.pylibs)
         if args.kces_command == 'pair':

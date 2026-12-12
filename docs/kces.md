@@ -66,19 +66,27 @@ I2 的缺译策略是 `Fallback`，回退顺序是：同语系（`zh-TW`）→ �
 
 ## 4. 文案从哪来
 
-三个来源，全部离线可拿：
+四个来源，前三个离线可拿，第四个只能实机跑：
 
 | 来源 | 内容 |
 |---|---|
 | I2 语言表 | 分类、按钮、说明、服饰名称与描述（量最大） |
 | UI 组件序列化的日文 | 弹窗标题、提示、下拉框选项 |
 | 程序集字面量 | 配置界面的错误提示等硬编码文案 |
+| 运行期 dump | 上面三处都没有的运行时拼接文本（标签名带快捷键后缀、DLC 服饰名等） |
 
 ```
-python tools\l10n.py kces collect          # 扫描三源、去重、跳过已译，产出待译清单
-python tools\l10n.py kces import           # 把旧的 Term→中文 表折成 日文→中文
-python tools\l10n.py kces pair --raw ...   # 纯译文与清单配对，校验不过不落盘
+python tools\l10n.py kces collect --dump <编辑器目录>/BepInEx/plugins/Crc3d3KcesZh/dump/untranslated.txt
+python tools\l10n.py kces sync   --dump <同一个文件>   # 本体已有的译法直接搬过来
+python tools\l10n.py kces pair --raw <译好的纯文本>     # 剩下真正要新翻的
 ```
+
+**判"已入库"只看随包发走的 `kces_*.jsonl`。** 本体译文里有同一句不算数——两个包各自独立分发，
+编辑器包里没有就是没有。早期按全量译文判断，结果一批界面标签在编辑器里永远是日文。
+
+`kces sync` 把本体已有译法按需复制一份到 `kces_shared.jsonl`。两个程序语境不同的词登记在
+`translations/kces_overrides.tsv`，sync 时优先采用——例如 `なし` 在本体里是水果"梨"，
+在编辑器里是"无"。
 
 **译文按日文原文匹配，不按词条键匹配。** 原因是运行期拿到的是「已翻译成某种语言之后的字符串」，
 词条键在那一刻已经不在手里了。代价是同一句日文对应多个不同译法时无法区分（实测没有出现）。

@@ -5,15 +5,17 @@
 
 编辑器是**独立程序**，产物、安装包、排障都和本体分开，完整说明见 [`kces.md`](kces.md)。这里只列产线位置。
 
-它不需要开游戏，三步走完：
+它不需要开游戏，四步走完：
 
 ```
 python tools\l10n.py kces import    # 把旧的 Term→中文 表折成 日文→中文（语言表变动后重跑）
-python tools\l10n.py kces collect   # 扫描三源、去重、跳过已译，产出待译清单与批次
+python tools\l10n.py kces collect --dump <dump 路径>   # 扫四源、去重、跳过已译
+python tools\l10n.py kces sync      --dump <dump 路径>   # 本体已有的译法直接搬，不必重译
 python tools\l10n.py kces pair --raw <译好的纯文本>
 ```
 
 译文落在 `translations/zh-CN/kces_*.jsonl`，与本体共用 `verify` / `terms check` / `charset check`。
+判"已入库"只看 `kces_*.jsonl`——编辑器包单独分发，本体译文里有同一句不算数。
 
 工具只需要编辑器目录，与游戏目录无关：`--kces` → `CRC3D3_KCES_DIR` → `.kcespath` →
 `<游戏目录>\kcesplg_crc3d3` → 同级扫描。

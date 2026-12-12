@@ -19,7 +19,7 @@ import re
 import shutil
 import sys
 
-from .paths import BUILD_DIR, KCES_TSV, TRANS_DIR, resolve_kces_dir
+from .paths import BUILD_DIR, KCES_OVERRIDES, KCES_TSV, TRANS_DIR, resolve_kces_dir
 
 REL_ABA = os.path.join('GameData', 'assets', 'language.aba')
 REL_MANAGED = os.path.join('CR EditSystem_Data', 'Managed')
@@ -337,14 +337,23 @@ def _code_literals(kces_dir):
     return found
 
 
-def _translated_originals():
-    """已入库的日文原文（含本体的，跨产品同形文本可以直接复用）。"""
+def _jsonl_originals(prefix=None, exclude=None):
+    """读译文目录里符合条件的原文集合。
+
+    prefix 限定文件名前缀。判"编辑器还缺什么"时必须只看随包发走的那些文件：
+    本体译文里有同样一句，不代表编辑器包里带上了它——两个包各自独立分发。
+    """
+    import json
+
     out = set()
     if not os.path.isdir(TRANS_DIR):
         return out
-    import json
     for name in sorted(os.listdir(TRANS_DIR)):
         if not name.endswith('.jsonl'):
+            continue
+        if prefix and not name.startswith(prefix):
+            continue
+        if exclude and name.startswith(exclude):
             continue
         for line in io.open(os.path.join(TRANS_DIR, name), encoding='utf-8'):
             line = line.strip()
@@ -354,6 +363,50 @@ def _translated_originals():
                 out.add(json.loads(line)['original'])
             except Exception:
                 pass
+    return out
+
+
+def _shipped_originals(ignore_shared=False):
+    """编辑器发行包里真正带走的译文（kces_*.jsonl）。
+
+    ignore_shared=True 时把 kces_shared.jsonl 排除在外：那个文件是 sync 自己的产物，
+    把它算进"已发货"会让 sync 以为没有缺口，进而把上一次的结果清空。
+    """
+    return _jsonl_originals(prefix='kces_', exclude='kces_shared' if ignore_shared else None)
+
+
+def _main_table():
+    """本体译文表（不含 kces_*），用于把已有译法借过来。"""
+    import json
+
+    out = {}
+    for name in sorted(os.listdir(TRANS_DIR)):
+        if not name.endswith('.jsonl') or name.startswith('kces_'):
+            continue
+        for line in io.open(os.path.join(TRANS_DIR, name), encoding='utf-8'):
+            line = line.strip()
+            if not line or line.startswith('#'):
+                continue
+            try:
+                obj = json.loads(line)
+            except Exception:
+                continue
+            out[obj['original']] = obj['text']
+    return out
+
+
+def _overrides():
+    """编辑器语境与本体不同的词：原文 -> 译文。见 kces_overrides.tsv 的说明。"""
+    path = KCES_OVERRIDES
+    if not os.path.exists(path):
+        return {}
+    out = {}
+    for line in io.open(path, encoding='utf-8'):
+        if not line.strip() or line.startswith('#'):
+            continue
+        parts = line.rstrip('\n').split('\t')
+        if len(parts) >= 2 and parts[0].strip() and parts[1].strip():
+            out[_unesc(parts[0].strip())] = parts[1].strip()
     return out
 
 
@@ -426,51 +479,91 @@ def import_legacy(kces_dir=None, tsv=None, out=None, outdir=None, pylibs=None):
     return 0
 
 
-def collect(kces_dir=None, outdir=None, pylibs=None, split=0):
-    """扫描三个来源，产出可译清单。已入库的原文会被跳过。"""
-    kces_dir = kces_dir or resolve_kces_dir()
-    outdir = outdir or os.path.join(BUILD_DIR, 'kces')
-    os.makedirs(outdir, exist_ok=True)
+def _runtime_literals(path):
+    """运行期 dump 里的未命中原文。离线三源拿不到的运行时拼接文本靠它补。"""
+    from .dump import is_noise
 
+    if not path or not os.path.exists(path):
+        return {}
+    found = {}
+    for line in io.open(path, encoding='utf-8'):
+        s = line.rstrip('\n').strip()
+        if not s or not CJK.search(s):
+            continue
+        if is_noise(s) or JUNK.match(s):
+            continue
+        found.setdefault(s, set()).add('runtime')
+    return found
+
+
+def _sources(kces_dir, pylibs=None, dump=None):
+    """汇总四个来源：语言表、界面序列化文本、程序集字面量、运行期 dump。"""
     terms = _term_table(kces_dir, pylibs)
     pending = {}
     for term, (ja, zh) in terms.items():
         if ja and not zh and CJK.search(ja):
             pending.setdefault(ja, []).append(term)
-
-    print('语言表：Term %d 个，待译 %d 个（去重后 %d 句）' % (len(terms), sum(len(v) for v in pending.values()), len(pending)))
+    print('语言表：Term %d 个，待译 %d 个（去重后 %d 句）'
+          % (len(terms), sum(len(v) for v in pending.values()), len(pending)))
 
     ui = _ui_literals(kces_dir, pylibs)
     print('界面序列化文本：%d 条' % len(ui))
     code = _code_literals(kces_dir)
     print('程序集字面量：  %d 条' % len(code))
+    runtime = _runtime_literals(dump)
+    if dump:
+        print('运行期 dump：   %d 条' % len(runtime))
 
     merged = {}
-    for src in (pending, ui, code):
+    for src in (pending, ui, code, runtime):
         for text, kinds in src.items():
             item = merged.setdefault(text, {'kinds': set(), 'terms': []})
             item['kinds'].update(kinds if isinstance(kinds, set) else ['term'])
             if isinstance(kinds, list):
                 item['terms'] = kinds
-    done = _translated_originals()
-    todo = sorted((t for t in merged if t not in done), key=lambda s: (len(s), s))
+    return terms, merged
 
+
+def _write_sources(outdir, merged):
     with io.open(os.path.join(outdir, 'kces_sources.tsv'), 'w', encoding='utf-8', newline='\n') as f:
         f.write('# 原文\t来源\tTerm\n')
         for text in sorted(merged, key=lambda s: (len(s), s)):
             kinds = '+'.join(sorted(merged[text]['kinds']))
             f.write(_esc(text) + '\t' + kinds + '\t' + _esc(';'.join(merged[text]['terms'][:3])) + '\n')
 
+
+def _write_todo(outdir, todo):
     with io.open(os.path.join(outdir, 'kces_todo.tsv'), 'w', encoding='utf-8', newline='\n') as f:
         f.write('# 原文\t译文\n')
         for text in todo:
             f.write(_esc(text) + '\t\n')
 
+
+def collect(kces_dir=None, outdir=None, pylibs=None, split=0, dump=None):
+    """扫描全部来源，产出可译清单。
+
+    判"已入库"只看编辑器发行包真正带走的 kces_*.jsonl——本体译文里有同一句不算数，
+    两个包各自独立分发。
+    """
+    kces_dir = kces_dir or resolve_kces_dir()
+    outdir = outdir or os.path.join(BUILD_DIR, 'kces')
+    os.makedirs(outdir, exist_ok=True)
+
+    _terms, merged = _sources(kces_dir, pylibs, dump)
+    shipped = _shipped_originals()
+    main_table = _main_table()
+    todo = sorted((t for t in merged if t not in shipped), key=lambda s: (len(s), s))
+    borrowable = [t for t in todo if t in main_table]
+
+    _write_sources(outdir, merged)
+    _write_todo(outdir, todo)
+
     lines = ['# 角色编辑器文案收集',
              '',
              '  来源合计（去重）: %d' % len(merged),
-             '  已入库           : %d' % (len(merged) - len(todo)),
-             '  待译             : %d' % len(todo)]
+             '  已在随包译文里   : %d' % (len(merged) - len(todo)),
+             '  可借用本体译法   : %d  （kces sync 直接搬，不必重译）' % len(borrowable),
+             '  需要新翻         : %d' % (len(todo) - len(borrowable))]
     io.open(os.path.join(outdir, 'collect_report.txt'), 'w', encoding='utf-8', newline='\n').write('\n'.join(lines))
     print('\n'.join(lines))
     print('待译清单 ->', os.path.join(outdir, 'kces_todo.tsv'))
@@ -479,6 +572,55 @@ def collect(kces_dir=None, outdir=None, pylibs=None, split=0):
 
     if split > 0:
         _write_batches(todo, outdir, split)
+    return 0
+
+
+def sync(kces_dir=None, outdir=None, pylibs=None, dump=None, out=None):
+    """把本体已有的译法搬进编辑器包，只留真正需要新翻的缺口。
+
+    两个包独立分发，所以本体译文里有的句子编辑器未必带得上；这里按需复制一份到
+    kces_shared.jsonl。语境不同的词由 kces_overrides.tsv 覆盖——例如 `なし` 在本体里
+    是水果"梨"，在编辑器里是"无"。
+    """
+    import json
+
+    kces_dir = kces_dir or resolve_kces_dir()
+    outdir = outdir or os.path.join(BUILD_DIR, 'kces')
+    out = out or os.path.join(TRANS_DIR, 'kces_shared.jsonl')
+    os.makedirs(outdir, exist_ok=True)
+
+    _terms, merged = _sources(kces_dir, pylibs, dump)
+    shipped = _shipped_originals(ignore_shared=True)
+    main_table = _main_table()
+    overrides = _overrides()
+
+    picked = {}
+    for text in merged:
+        if text in shipped:
+            continue
+        if text in overrides:
+            picked[text] = overrides[text]
+        elif text in main_table:
+            picked[text] = main_table[text]
+
+    with io.open(out, 'w', encoding='utf-8', newline='\n') as f:
+        for text in sorted(picked):
+            f.write(json.dumps({'original': text, 'text': picked[text]}, ensure_ascii=False) + '\n')
+
+    stale = sorted(t for t in overrides if t in shipped)
+    leftover = sorted((t for t in merged if t not in shipped and t not in picked),
+                      key=lambda s: (len(s), s))
+
+    lines = ['# 角色编辑器译文补齐',
+             '',
+             '  借用本体 / 覆盖后写入: %d' % len(picked),
+             '  仍缺（需翻译）      : %d' % len(leftover),
+             '  已随包发走的覆盖项  : %d' % len(stale)]
+    io.open(os.path.join(outdir, 'sync_report.txt'), 'w', encoding='utf-8', newline='\n').write('\n'.join(lines))
+    print('\n'.join(lines))
+    print('补齐 ->', out)
+    for text in leftover[:20]:
+        print('  缺', repr(text[:60]))
     return 0
 
 

@@ -25,7 +25,11 @@ BRACKET = re.compile(r'\[[^\[\]\n]{1,60}\]')
 
 
 def _kces_file(name):
-    """角色编辑器的译文文件：方括号是显示文本，不是占位符。"""
+    """角色编辑器的译文文件：方括号是显示文本，不是占位符。
+
+    这套文件单独发一个包，与本体译文互不可见，所以重键判定要分开做：
+    两边对同一个日文串给出不同译法是设计允许的（语境不同），见 kces_overrides.tsv。
+    """
     return name.startswith('kces_')
 
 
@@ -69,14 +73,15 @@ def check(target=None):
                 continue
 
             where = f'{name}:{idx}'
-            if src in seen:
-                prev_where, prev_dst = seen[src]
+            slot = (1 if _kces_file(name) else 0, src)
+            if slot in seen:
+                prev_where, prev_dst = seen[slot]
                 if prev_dst != dst:
                     errors.append(f'{where} 与 {prev_where} 同键不同译：{src[:24]}')
                 else:
                     warns.append(f'{where} 与 {prev_where} 重复（译文相同）')
             else:
-                seen[src] = (where, dst)
+                seen[slot] = (where, dst)
 
             if src != dst and KANA.search(dst):
                 errors.append(f'{where} 译文残留假名：{dst[:30]}')
