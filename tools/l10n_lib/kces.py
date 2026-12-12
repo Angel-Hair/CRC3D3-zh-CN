@@ -497,14 +497,24 @@ def _runtime_literals(path):
 
 
 def _sources(kces_dir, pylibs=None, dump=None):
-    """汇总四个来源：语言表、界面序列化文本、程序集字面量、运行期 dump。"""
+    """汇总四个来源：语言表、界面序列化文本、程序集字面量、运行期 dump。
+
+    语言表里**所有有日文的词条都要收**，不能只收"没填中文"的：日文模式下 I2 一律回
+    日文原文，官方填过中文的词条（如 `ブラ`→胸罩）同样会露出日文。这类词条的官方中文
+    可以直接当译文用，不需要重翻。
+    """
     terms = _term_table(kces_dir, pylibs)
     pending = {}
+    official = {}
     for term, (ja, zh) in terms.items():
-        if ja and not zh and CJK.search(ja):
+        if not ja or not CJK.search(ja):
+            continue
+        if zh:
+            official.setdefault(ja, []).append(term)
+        else:
             pending.setdefault(ja, []).append(term)
-    print('语言表：Term %d 个，待译 %d 个（去重后 %d 句）'
-          % (len(terms), sum(len(v) for v in pending.values()), len(pending)))
+    print('语言表：Term %d 个，待译 %d 句，官方已带中文 %d 句'
+          % (len(terms), len(pending), len(official)))
 
     ui = _ui_literals(kces_dir, pylibs)
     print('界面序列化文本：%d 条' % len(ui))
@@ -515,13 +525,22 @@ def _sources(kces_dir, pylibs=None, dump=None):
         print('运行期 dump：   %d 条' % len(runtime))
 
     merged = {}
-    for src in (pending, ui, code, runtime):
+    for src, kind in ((pending, 'term'), (official, 'official'), (ui, None), (code, None), (runtime, None)):
         for text, kinds in src.items():
             item = merged.setdefault(text, {'kinds': set(), 'terms': []})
-            item['kinds'].update(kinds if isinstance(kinds, set) else ['term'])
+            item['kinds'].update(kinds if isinstance(kinds, set) else [kind or 'x'])
             if isinstance(kinds, list):
                 item['terms'] = kinds
     return terms, merged
+
+
+def _official_map(terms):
+    """日文 -> 官方中文。语言表里本来就填了中文的条目，直接用它最准。"""
+    out = {}
+    for _term, (ja, zh) in terms.items():
+        if ja and zh and CJK.search(ja):
+            out.setdefault(ja, zh)
+    return out
 
 
 def _write_sources(outdir, merged):
@@ -593,6 +612,7 @@ def sync(kces_dir=None, outdir=None, pylibs=None, dump=None, out=None):
     shipped = _shipped_originals(ignore_shared=True)
     main_table = _main_table()
     overrides = _overrides()
+    official = _official_map(_terms)
 
     picked = {}
     for text in merged:
@@ -600,6 +620,8 @@ def sync(kces_dir=None, outdir=None, pylibs=None, dump=None, out=None):
             continue
         if text in overrides:
             picked[text] = overrides[text]
+        elif text in official:
+            picked[text] = official[text]
         elif text in main_table:
             picked[text] = main_table[text]
 
