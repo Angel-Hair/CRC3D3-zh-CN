@@ -3,6 +3,7 @@ import io
 import json
 import os
 import shutil
+import struct
 import sys
 import tempfile
 import unittest
@@ -10,7 +11,7 @@ import unittest
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(REPO, 'tools'))
 
-from l10n_lib import catalog, csvtables, dump, pairing, paths, script, spriterefs, uitextures, verify  # noqa: E402
+from l10n_lib import catalog, csvtables, dump, menuassets, pairing, paths, script, spriterefs, uitextures, verify  # noqa: E402
 
 WORK = os.path.join(REPO, '.tmp', 'py-tests')
 
@@ -450,6 +451,95 @@ class TestSpriteRefs(unittest.TestCase):
         report = spriterefs.classify({}, {'onlynew': 3}, {})
         self.assertEqual(report['lost'], [])
         self.assertEqual([x[0] for x in report['gained']], ['onlynew'])
+
+
+class TestMenuAssets(unittest.TestCase):
+    """`.menuassets` 解码：LZ4BlockArray(ext98) / 未压缩 两种线格式。
+
+    样本全部现场构造，不依赖游戏文件——CI 里没有编辑器目录。
+    """
+
+    @staticmethod
+    def _frame(payload, compress=True):
+        """把 MessagePack 载荷包成 MessagePack-CSharp 的 LZ4BlockArray 或裸数组。"""
+        import lz4.block
+        import msgpack
+
+        if not compress:
+            return payload          # 未压缩：整份文档就是一个普通 MessagePack 数组
+        block = lz4.block.compress(payload, store_size=False)
+        sizes = msgpack.packb(len(payload))
+        return (b'\x92'                                   # fixarray(2)
+                + bytes([0xc7, len(sizes), menuassets.SLOT_LZ4_ARRAY]) + sizes
+                + b'\xc6' + struct.pack('>I', len(block)) + block)
+
+    @staticmethod
+    def _payload(menus, container='parts.menuassets'):
+        import msgpack
+        return msgpack.packb([container, menus])
+
+    @staticmethod
+    def _menu(width=32, **fields):
+        """造一条 indexed array；未指定的槽位留空（None）。"""
+        array = [None] * width
+        for name, value in fields.items():
+            array[menuassets.SLOTS.index(name)] = value
+        return array
+
+    def test_decode_lz4_block_array(self):
+        menu = self._menu(fileName='crc_skirt_i_.menu', itemName='スカート',
+                          infoText='スカートです。', categoryText='skirt')
+        doc = menuassets.decode(self._frame(self._payload([menu])))
+        self.assertEqual(doc['fileName'], 'parts.menuassets')
+        self.assertEqual(len(doc['menus']), 1)
+        self.assertEqual(doc['menus'][0]['itemName'], 'スカート')
+        self.assertEqual(doc['menus'][0]['categoryText'], 'skirt')
+        self.assertEqual(doc['menus'][0]['_width'], 32)
+
+    def test_decode_uncompressed_array(self):
+        """不可压缩的小文件游戏直接写裸 MessagePack，解压函数必须原样放行。"""
+        menu = self._menu(width=21, itemName='無し')
+        data = self._frame(self._payload([menu]), compress=False)
+        self.assertEqual(menuassets.decompress(data), data)
+        doc = menuassets.decode(data)
+        self.assertEqual(doc['menus'][0]['itemName'], '無し')
+        # 宽度 21 的旧格式只到 defineFirst，后面的槽位不该出现
+        self.assertNotIn('attribute', doc['menus'][0])
+        self.assertEqual(doc['menus'][0]['defineFirst'], None)
+
+    def test_normalize_bytes_survives_binary(self):
+        """UnityPy 会把 TextAsset 按 UTF-8 解码，必须能逐字节还原。"""
+        raw = self._frame(self._payload([self._menu(itemName='あ')]))
+        as_str = raw.decode('utf-8', 'surrogateescape')
+        self.assertEqual(menuassets.normalize_bytes(as_str), raw)
+        # 用 replace 就会把二进制变成 '?'，这正是以前的坑
+        self.assertNotEqual(menuassets.normalize_bytes(raw.decode('utf-8', 'replace')), raw)
+
+    def test_strings_extracts_name_and_info(self):
+        menus = [
+            self._menu(fileName='a.menu', itemName='ブラ', infoText='ブラです。', categoryText='bra'),
+            self._menu(fileName='b.menu', itemName='', infoText='  ', categoryText='bra'),
+        ]
+        doc = menuassets.decode(self._frame(self._payload(menus)))
+        got = menuassets.strings(doc)
+        self.assertIn(('ブラ', 'name', 'bra', 'a.menu'), got)
+        self.assertIn(('ブラです。', 'info', 'bra', 'a.menu'), got)
+        self.assertEqual(len(got), 2)          # 空串与纯空白不入列
+
+    def test_decode_rejects_broken_payload(self):
+        with self.assertRaises(menuassets.MenuAssetsError):
+            menuassets.decode(b'\x92\xc7\x01\x62\xcd\x03\xe8')     # 声明 1 块却没有 bin
+        with self.assertRaises(menuassets.MenuAssetsError):
+            import msgpack
+            menuassets.decode(msgpack.packb(['ok', 'not-a-list']))  # MenuAssets[1] 不是数组
+
+    def test_slot_table_matches_known_widths(self):
+        """槽位语义来自 MeidoSerialization；KCES 用到 30，KCES2 追加 31(hairMake)。"""
+        self.assertEqual(menuassets.SLOTS[4], 'itemName')
+        self.assertEqual(menuassets.SLOTS[6], 'infoText')
+        self.assertEqual(menuassets.SLOTS[13], 'categoryText')
+        self.assertEqual(menuassets.SLOTS[31], 'hairMake')
+        self.assertIsNone(menuassets.SLOTS[24])       # C# 侧没有成员
 
 
 if __name__ == '__main__':

@@ -66,19 +66,21 @@ I2 的缺译策略是 `Fallback`，回退顺序是：同语系（`zh-TW`）→ �
 
 ## 4. 文案从哪来
 
-四个来源，前三个离线可拿，第四个只能实机跑：
+五个来源，前四个离线可拿，第五个只能实机跑：
 
 | 来源 | 内容 |
 |---|---|
 | I2 语言表 | 分类、按钮、说明、服饰名称与描述（量最大） |
 | UI 组件序列化的日文 | 弹窗标题、提示、下拉框选项 |
 | 程序集字面量 | 配置界面的错误提示等硬编码文案 |
-| 运行期 dump | 上面三处都没有的运行时拼接文本（标签名带快捷键后缀、DLC 服饰名等） |
+| 部件菜单 `.menuassets` | 下拉列表与底部条显示的部件名、说明栏文本（见下节） |
+| 运行期 dump | 上面四处都没有的运行时拼接文本（标签名带快捷键后缀、`頭カスタム` 这类组合标签等） |
 
 ```
 python tools\l10n.py kces collect --dump <编辑器目录>/BepInEx/plugins/Crc3d3KcesZh/dump/untranslated.txt
 python tools\l10n.py kces sync   --dump <同一个文件>   # 本体已有的译法直接搬过来
 python tools\l10n.py kces pair --raw <译好的纯文本>     # 剩下真正要新翻的
+python tools\l10n.py kces parts  [--jsonl gaps.jsonl]  # 只看部件名/说明这一类
 ```
 
 **判"已入库"只看随包发走的 `kces_*.jsonl`。** 本体译文里有同一句不算数——两个包各自独立分发，
@@ -92,16 +94,35 @@ python tools\l10n.py kces pair --raw <译好的纯文本>     # 剩下真正要�
 `translations/kces_overrides.tsv`，sync 时优先采用——例如 `なし` 在本体里是水果"梨"，
 在编辑器里是"无"。
 
-### 服饰名的两条来源
+### 部件名：`.menuassets`（离线可全量提取）
+
+服饰名有两个来源，现在两个都能离线拿：
 
 | 来源 | 覆盖 | 说明 |
 |---|---|---|
-| I2 词条 `{分类}/{部件ID}_\|name` | 绝大多数 | 语言表里有 `<条目数量>` 条，离线可全量导出 |
-| 部件包的 `*.menuassets` | 少量 | 二进制格式，尚未解析；这类名字只在选中时显示在底部，离线拿不到 |
+| I2 词条 `{分类}/{部件ID}_\|name` | 大部分 | 语言表里本来就有，随语言表一起导出 |
+| 各 `.aba` 里的 `.menuassets` | 剩余全部 | 下拉列表与底部条的唯一来源，`kces parts` 全量导出 |
 
-第二类是运行时才见到的，靠 `--dump` 增量补。dump 是"见到才记"，所以界面上没用到的名字不会自动出现；
-要一次性拿全，得先解出 `menuassets` 的容器格式（已知：明文与二进制混排、以控制字节分隔、
-`parts_crc.menuassets` 里能读到 `花柄オフショル…` 这类名字片段，但没有可直接用的分隔规则）。
+**格式**：`.menuassets` 是 MessagePack-CSharp 的 **LZ4BlockArray + indexed array**：
+
+```
+LZ4BlockArray = fixarray(N+1)[ ext8(type=98, 各块解压字节数), bin, … ]   # 单块是 ext99，未压缩则直接是普通数组
+解压串联后   = [ fileName, [Menu, …] ]
+Menu         = indexed array，宽度 21/22/26/27/28/30/31/32，槽位不随宽度位移
+               [4] itemName（显示名） [6] infoText（说明） [13] categoryText（分类枚举名）
+```
+
+实现见 `tools/l10n_lib/menuassets.py`，槽位语义与线格式依据 MeidoSerialization 的
+`service/KCES/menuassets.go` 与 `serialization/KCES/msgpack/msgpack.go`。
+
+**这里踩过一次的坑**：把 TextAsset 的 `m_Script` 当 str 再 `encode('utf-8', 'replace')`，
+LZ4 块里所有非 UTF-8 字节都会被替换成 `?`，文件头 `9a c7 1b 62` 变成 `3f 3f 1b 62`，
+于是整份数据看起来像"明文与二进制混排、切不出条目"，一度误判成"只能实机 dump"。
+正确做法是 `encode('utf-8', 'surrogateescape')` 原样往返（`menuassets.normalize_bytes()`）。
+
+**实测规模**（293 个 `.aba`，其中只有 13 个真的带菜单）：3,689 个 Menu、1,953 个部件名、
+1,093 条说明文本；扣掉随包已发的，缺口约 2,000 条，按 `categoryText` 可分成
+`null_mpn`（颜色/素体）、`set_mywear`、`skirt`、`underwear` 等十几组，适合分组统一术语后再翻。
 
 **译文按日文原文匹配，不按词条键匹配。** 原因是运行期拿到的是「已翻译成某种语言之后的字符串」，
 词条键在那一刻已经不在手里了。代价是同一句日文对应多个不同译法时无法区分（实测没有出现）。

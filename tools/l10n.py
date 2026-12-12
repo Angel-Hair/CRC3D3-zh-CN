@@ -9,6 +9,8 @@
   python tools/l10n.py code strings [--missing]
   python tools/l10n.py script extract [script.arc] [--only-missing] [--no-tagged]
   python tools/l10n.py script pair <batch-id> [--raw 译文.txt] [--out script_074.jsonl]
+  python tools/l10n.py kces collect [--dump dump.txt] [--no-parts]
+  python tools/l10n.py kces parts [--jsonl out.jsonl]
   python tools/l10n.py kces export|build|verify [--pylibs DIR]
   python tools/l10n.py textures manifest|check|build|deploy|report
   python tools/l10n.py sprites refs [--baseline 旧版游戏目录]
@@ -137,16 +139,23 @@ def main(argv=None):
     p_kces = sub.add_parser('kces', help='角色编辑器（CR EditSystem）汉化')
     ksub = p_kces.add_subparsers(dest='kces_command', required=True)
     p_kc = ksub.add_parser('collect', parents=[_kces_parent()],
-                           help='扫描语言表 / 界面文本 / 程序集字面量 / 运行期 dump，产出待译清单')
+                           help='扫描语言表 / 界面文本 / 程序集字面量 / 部件菜单 / 运行期 dump，产出待译清单')
     p_kc.add_argument('--out', default=None)
     p_kc.add_argument('--pylibs', default=None)
     p_kc.add_argument('--split', type=int, default=200, help='每批条数；0 表示不切批')
-    p_kc.add_argument('--dump', default=None, help='运行期 dump/untranslated.txt；离线三源拿不到的拼接文本靠它补')
+    p_kc.add_argument('--dump', default=None, help='运行期 dump/untranslated.txt；离线源拿不到的拼接文本靠它补')
+    p_kc.add_argument('--no-parts', action='store_true', help='不扫 .menuassets（跳过部件名/说明这一类）')
+    p_kpt = ksub.add_parser('parts', parents=[_kces_parent()],
+                            help='只导出部件名/说明文本（.menuassets）的清单与缺口')
+    p_kpt.add_argument('--out', default=None)
+    p_kpt.add_argument('--pylibs', default=None)
+    p_kpt.add_argument('--jsonl', default=None, help='顺带把缺口写成 JSONL（带分类与来源包）')
     p_ks = ksub.add_parser('sync', parents=[_kces_parent()],
                            help='把本体已有的译法搬进编辑器包，只留真正需要新翻的缺口')
     p_ks.add_argument('--out', default=None)
     p_ks.add_argument('--pylibs', default=None)
     p_ks.add_argument('--dump', default=None)
+    p_ks.add_argument('--no-parts', action='store_true', help='不扫 .menuassets（跳过部件名/说明这一类）')
     p_ki = ksub.add_parser('import', parents=[_kces_parent()],
                            help='把旧的 Term→中文 表折成 日文→中文 的 JSONL')
     p_ki.add_argument('--tsv', default=None)
@@ -255,9 +264,13 @@ def main(argv=None):
 
     if args.command == 'kces':
         if args.kces_command == 'collect':
-            return kces.collect(args.kces, args.out, args.pylibs, args.split, args.dump)
+            return kces.collect(args.kces, args.out, args.pylibs, args.split, args.dump,
+                                parts=not args.no_parts)
         if args.kces_command == 'sync':
-            return kces.sync(args.kces, args.out, args.pylibs, args.dump)
+            return kces.sync(args.kces, args.out, args.pylibs, args.dump,
+                             parts=not args.no_parts)
+        if args.kces_command == 'parts':
+            return kces.parts(args.kces, args.out, args.pylibs, args.jsonl)
         if args.kces_command == 'import':
             return kces.import_legacy(args.kces, args.tsv, args.out, None, args.pylibs)
         if args.kces_command == 'pair':

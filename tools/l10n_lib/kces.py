@@ -1,10 +1,14 @@
 """CR EditSystem 的文案提取、译文入库与 language.aba 回填。
 
-编辑器是独立程序，和不共享任何文件。它的文案有三个来源：
+编辑器是独立程序，和不共享任何文件。它的文案有四个来源：
 
   1. I2 语言表（language.aba）—— 分类、按钮、说明、服饰名称与描述，量最大
   2. UI 组件里序列化的日文      —— 弹窗标题、提示、下拉框选项
   3. 程序集字面量                —— 配置界面的错误提示等硬编码文案
+  4. 部件菜单（.menuassets）    —— 下拉列表与底部条显示的部件名、说明栏文本
+
+第 4 类不走语言表：它存在各 `.aba` 里的 `.menuassets`，只能按格式解出来（见
+`menuassets.py`）。这类文本以前被判成"只能实机 dump"，实际是读字节的方式错了。
 
 运行期译文按"日文原文 → 中文"存入 `translations/zh-CN/kces_*.jsonl`，与本体同一套
 校验链。`language.aba` 里的 Term 只用来定位来源，不作为匹配键：I2 在缺译时按
@@ -19,9 +23,11 @@ import re
 import shutil
 import sys
 
+from . import menuassets
 from .paths import BUILD_DIR, KCES_OVERRIDES, KCES_TSV, TRANS_DIR, resolve_kces_dir
 
 REL_ABA = os.path.join('GameData', 'assets', 'language.aba')
+REL_GAMEDATA = 'GameData'
 REL_MANAGED = os.path.join('CR EditSystem_Data', 'Managed')
 ASSEMBLY = 'Assembly-CSharp.dll'
 COLS = {'ja': 0, 'en': 1, 'zh': 2, 'tw': 3}
@@ -496,41 +502,158 @@ def _runtime_literals(path):
     return found
 
 
-def _sources(kces_dir, pylibs=None, dump=None):
-    """汇总四个来源：语言表、界面序列化文本、程序集字面量、运行期 dump。
+def _aba_bundles(kces_dir):
+    """GameData 下全部 .aba（含 dlc/）。"""
+    root = os.path.join(kces_dir, REL_GAMEDATA)
+    out = []
+    for base, _dirs, names in os.walk(root):
+        for name in sorted(names):
+            if name.lower().endswith('.aba'):
+                out.append(os.path.join(base, name))
+    return out
+
+
+def _menuassets_rows(kces_dir, pylibs=None, log=None):
+    """扫全部 .aba 里的 `.menuassets`，返回 (rows, stats)。
+
+    rows 是 ``[(原文, 'name'|'info', 分类, 容器相对路径, menu 文件名)]``，按 (种类, 原文) 去重。
+    只有少数包真的带菜单（实测 293 个包里 13 个），其余是纯网格/贴图包，所以这里只读
+    TextAsset、不做任何几何解析。
+    """
+    UnityPy = _unitypy(pylibs)
+    rows = []
+    seen = set()
+    stats = {'bundles': 0, 'carriers': 0, 'assets': 0, 'menus': 0, 'failed': 0}
+
+    for path in _aba_bundles(kces_dir):
+        rel = os.path.relpath(path, kces_dir)
+        try:
+            env = UnityPy.load(path)
+        except Exception as e:
+            stats['failed'] += 1
+            if log:
+                log('  跳过包 %s：%s' % (rel, e))
+            continue
+        stats['bundles'] += 1
+        carried = False
+        for obj in env.objects:
+            if obj.type.name != 'TextAsset':
+                continue
+            try:
+                d = obj.read()
+            except Exception:
+                continue
+            name = getattr(d, 'm_Name', '') or ''
+            if not name.lower().endswith('.menuassets'):
+                continue
+            stats['assets'] += 1
+            try:
+                doc = menuassets.decode(getattr(d, 'm_Script', b''))
+            except Exception as e:
+                stats['failed'] += 1
+                if log:
+                    log('  跳过 %s/%s：%s' % (rel, name, e))
+                continue
+            carried = True
+            stats['menus'] += len(doc['menus'])
+            for text, kind, category, menu_file in menuassets.strings(doc):
+                key = (kind, text)
+                if key in seen:
+                    continue
+                seen.add(key)
+                rows.append((text, kind, category, rel, menu_file))
+        if carried:
+            stats['carriers'] += 1
+    return rows, stats
+
+
+# ---------------------------------------------------------------- 来源注册表
+#
+# 每个来源是一个函数 `(kces_dir, pylibs, dump) -> (terms|None, {原文: {'kinds', 'terms'}})`。
+# 加新来源只需写一个函数并登记到 SOURCES：collect / sync 都按这张表跑，不必改动它们。
+
+
+def _src_language_table(kces_dir, pylibs, dump):
+    """I2 语言表。
 
     语言表里**所有有日文的词条都要收**，不能只收"没填中文"的：日文模式下 I2 一律回
     日文原文，官方填过中文的词条（如 `ブラ`→胸罩）同样会露出日文。这类词条的官方中文
     可以直接当译文用，不需要重翻。
     """
     terms = _term_table(kces_dir, pylibs)
-    pending = {}
-    official = {}
+    out = {}
+    pending = set()
+    official = set()
     for term, (ja, zh) in terms.items():
         if not ja or not CJK.search(ja):
             continue
+        item = out.setdefault(ja, {'kinds': set(), 'terms': []})
+        item['terms'].append(term)
         if zh:
-            official.setdefault(ja, []).append(term)
+            item['kinds'].add('official')
+            official.add(ja)
         else:
-            pending.setdefault(ja, []).append(term)
+            item['kinds'].add('term')
+            pending.add(ja)
     print('语言表：Term %d 个，待译 %d 句，官方已带中文 %d 句'
           % (len(terms), len(pending), len(official)))
+    return terms, out
 
+
+def _as_kinds(src):
+    """把 ``{原文: set(kind)}`` 统一成注册表要求的结构。"""
+    return {text: {'kinds': set(kinds), 'terms': []} for text, kinds in src.items()}
+
+
+def _src_ui(kces_dir, pylibs, dump):
     ui = _ui_literals(kces_dir, pylibs)
     print('界面序列化文本：%d 条' % len(ui))
+    return None, _as_kinds(ui)
+
+
+def _src_code(kces_dir, pylibs, dump):
     code = _code_literals(kces_dir)
     print('程序集字面量：  %d 条' % len(code))
+    return None, _as_kinds(code)
+
+
+def _src_parts(kces_dir, pylibs, dump):
+    rows, stats = _menuassets_rows(kces_dir, pylibs)
+    names = sum(1 for r in rows if r[1] == 'name')
+    print('部件菜单：     %d 条（部件名 %d / 说明 %d），%d 个包承载 / %d 个 .menuassets / %d 个 Menu'
+          % (len(rows), names, len(rows) - names, stats['carriers'], stats['assets'], stats['menus']))
+    out = {}
+    for text, kind, _category, _rel, _menu in rows:
+        out.setdefault(text, {'kinds': set(), 'terms': []})['kinds'].add(kind)
+    return None, out
+
+
+def _src_runtime(kces_dir, pylibs, dump):
     runtime = _runtime_literals(dump)
     if dump:
         print('运行期 dump：   %d 条' % len(runtime))
+    return None, _as_kinds(runtime)
 
+
+#: 来源登记表；顺序即打印顺序，不影响合并结果
+SOURCES = (_src_language_table, _src_ui, _src_code, _src_parts, _src_runtime)
+
+
+def _sources(kces_dir, pylibs=None, dump=None, parts=True):
+    """按 `SOURCES` 汇总全部来源，返回 (terms, merged)。"""
+    terms = {}
     merged = {}
-    for src, kind in ((pending, 'term'), (official, 'official'), (ui, None), (code, None), (runtime, None)):
-        for text, kinds in src.items():
-            item = merged.setdefault(text, {'kinds': set(), 'terms': []})
-            item['kinds'].update(kinds if isinstance(kinds, set) else [kind or 'x'])
-            if isinstance(kinds, list):
-                item['terms'] = kinds
+    for source in SOURCES:
+        if source is _src_parts and not parts:
+            continue
+        src_terms, items = source(kces_dir, pylibs, dump)
+        if src_terms is not None:
+            terms = src_terms
+        for text, item in items.items():
+            slot = merged.setdefault(text, {'kinds': set(), 'terms': []})
+            slot['kinds'].update(item['kinds'])
+            if item['terms']:
+                slot['terms'] = item['terms']
     return terms, merged
 
 
@@ -558,7 +681,7 @@ def _write_todo(outdir, todo):
             f.write(_esc(text) + '\t\n')
 
 
-def collect(kces_dir=None, outdir=None, pylibs=None, split=0, dump=None):
+def collect(kces_dir=None, outdir=None, pylibs=None, split=0, dump=None, parts=True):
     """扫描全部来源，产出可译清单。
 
     判"已入库"只看编辑器发行包真正带走的 kces_*.jsonl——本体译文里有同一句不算数，
@@ -568,7 +691,7 @@ def collect(kces_dir=None, outdir=None, pylibs=None, split=0, dump=None):
     outdir = outdir or os.path.join(BUILD_DIR, 'kces')
     os.makedirs(outdir, exist_ok=True)
 
-    _terms, merged = _sources(kces_dir, pylibs, dump)
+    _terms, merged = _sources(kces_dir, pylibs, dump, parts=parts)
     shipped = _shipped_originals()
     main_table = _main_table()
     todo = sorted((t for t in merged if t not in shipped), key=lambda s: (len(s), s))
@@ -594,7 +717,84 @@ def collect(kces_dir=None, outdir=None, pylibs=None, split=0, dump=None):
     return 0
 
 
-def sync(kces_dir=None, outdir=None, pylibs=None, dump=None, out=None):
+def parts(kces_dir=None, outdir=None, pylibs=None, jsonl=None):
+    """只导出部件名与说明文本（`.menuassets`）这一类缺口。
+
+    与 collect 分开的原因：这类文本结构规整（分类 + 短名词 / 一句话说明），适合按
+    categoryText 分组统一术语后再翻；collect 里它已经作为第五个来源并入，这里只是它的
+    专属视图，附带分类与来源包，便于判断哪一类还没翻。
+
+    产出：
+      kces_parts.tsv      全量清单（原文 / 种类 / 分类 / 容器 / menu）
+      kces_parts_todo.tsv 缺口清单（喂给 kces pair）
+      kces_parts.jsonl    --jsonl 指定时顺带写出，结构同 TSV
+    """
+    import json
+
+    kces_dir = kces_dir or resolve_kces_dir()
+    outdir = outdir or os.path.join(BUILD_DIR, 'kces')
+    os.makedirs(outdir, exist_ok=True)
+
+    rows, stats = _menuassets_rows(kces_dir, pylibs, log=print)
+    if not rows:
+        print('没扫到任何 .menuassets：先确认 --kces 指向编辑器目录（含 CR EditSystem.exe）')
+        return 1
+
+    shipped = _shipped_originals()
+    by_text = {}
+    for text, kind, category, rel, menu_file in rows:
+        item = by_text.setdefault(text, {'kinds': [], 'category': category,
+                                         'container': rel, 'menu': menu_file})
+        if kind not in item['kinds']:
+            item['kinds'].append(kind)
+
+    ordered = sorted(rows, key=lambda r: (len(r[0]), r[0]))
+    with io.open(os.path.join(outdir, 'kces_parts.tsv'), 'w', encoding='utf-8', newline='\n') as f:
+        f.write('# 原文\t种类\t分类\t容器\tmenu\n')
+        for text, kind, category, rel, menu_file in ordered:
+            f.write('\t'.join([_esc(text), kind, _esc(category), _esc(rel), _esc(menu_file)]) + '\n')
+
+    todo = sorted((t for t in by_text if t not in shipped), key=lambda s: (len(s), s))
+    with io.open(os.path.join(outdir, 'kces_parts_todo.tsv'), 'w', encoding='utf-8', newline='\n') as f:
+        f.write('# 原文\t译文\n')
+        for text in todo:
+            f.write(_esc(text) + '\t\n')
+
+    if jsonl:
+        with io.open(jsonl, 'w', encoding='utf-8', newline='\n') as f:
+            for text in todo:
+                item = by_text[text]
+                f.write(json.dumps({'original': text, 'kinds': item['kinds'],
+                                    'category': item['category'],
+                                    'container': item['container'],
+                                    'menu': item['menu']}, ensure_ascii=False) + '\n')
+
+    from collections import Counter
+    names = sum(1 for r in rows if r[1] == 'name')
+    cats = Counter(by_text[t]['category'] or '(null_mpn)' for t in todo)
+    lines = ['# 部件菜单（.menuassets）',
+             '',
+             '  .aba 包            : %d 个（其中承载菜单 %d 个）' % (stats['bundles'], stats['carriers']),
+             '  .menuassets        : %d 个，Menu %d 个' % (stats['assets'], stats['menus']),
+             '  唯一文本           : %d 条（部件名 %d / 说明 %d）' % (len(by_text), names, len(rows) - names),
+             '  已在随包译文里      : %d' % (len(by_text) - len(todo)),
+             '  待译               : %d' % len(todo),
+             '  读取/解码失败       : %d' % stats['failed'],
+             '']
+    if todo:
+        lines.append('  待译最多的分类：')
+        for name, count in cats.most_common(10):
+            lines.append('    %-18s %d' % (name, count))
+    report = '\n'.join(lines)
+    io.open(os.path.join(outdir, 'kces_parts_report.txt'), 'w',
+            encoding='utf-8', newline='\n').write(report)
+    print('\n' + report)
+    print('清单 -> %s' % os.path.join(outdir, 'kces_parts.tsv'))
+    print('待译 -> %s' % os.path.join(outdir, 'kces_parts_todo.tsv'))
+    return 0
+
+
+def sync(kces_dir=None, outdir=None, pylibs=None, dump=None, out=None, parts=True):
     """把本体已有的译法搬进编辑器包，只留真正需要新翻的缺口。
 
     两个包独立分发，所以本体译文里有的句子编辑器未必带得上；这里按需复制一份到
@@ -608,7 +808,7 @@ def sync(kces_dir=None, outdir=None, pylibs=None, dump=None, out=None):
     out = out or os.path.join(TRANS_DIR, 'kces_shared.jsonl')
     os.makedirs(outdir, exist_ok=True)
 
-    _terms, merged = _sources(kces_dir, pylibs, dump)
+    _terms, merged = _sources(kces_dir, pylibs, dump, parts=parts)
     shipped = _shipped_originals(ignore_shared=True)
     main_table = _main_table()
     overrides = _overrides()

@@ -26,7 +26,8 @@
 以下项目仅作为技术思路参考，**未复制任何代码**：
 
 - `elofaster/sarahs-house-i18n` —— TMP 全局 fallback 注入的实践先例
-- `MeidoPromotionAssociation/MeidoSerialization` —— KISS 容器格式的工具链文档
+- `MeidoPromotionAssociation/MeidoSerialization` —— KISS 容器格式的工具链文档；`.menuassets`
+  的 LZ4BlockArray 线格式与 Menu 槽位语义依据该项目（本项目按其文档用 Python 重写读取端）
 - `MeidoPromotionAssociation/CRC3D3.NotEnoughTranslator.Plugin` —— 翻译数据格式参考
 
 ## 译文数据

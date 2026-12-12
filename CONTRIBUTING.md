@@ -45,7 +45,8 @@ python tools\l10n.py script extract --only-missing   # 剧本对白 + 右侧弹�
 **角色编辑器**单独一条产线，全程不用开游戏：
 
 ```powershell
-python tools\l10n.py kces collect      # 扫描语言表/界面文本/程序集字面量，产出待译清单
+python tools\l10n.py kces collect      # 扫描语言表/界面文本/程序集字面量/部件菜单，产出待译清单
+python tools\l10n.py kces parts        # 只看部件名与说明文本（.menuassets）
 python tools\l10n.py kces pair --raw <译好的纯文本>
 ```
 
