@@ -280,8 +280,20 @@ def _walk_strings(node, path, out, depth=0):
         out.append((path, node))
 
 
-def _ui_literals(kces_dir, pylibs=None):
-    """序列化在 UI 组件里的日文。"""
+_EDITOR_SCAN = {}
+
+
+def _editor_scan(kces_dir, pylibs=None):
+    """一次加载编辑器资产，返回 (UI 序列化日文, 组件引用的 I2 Term 键)。
+
+    两样东西都出自同一批 `.assets`（三万余个 MonoBehaviour），所以只加载一次；
+    `_ui_literals` 与 `_term_fallbacks` 各取所需。
+    """
+    cache_key = os.path.abspath(kces_dir)
+    cached = _EDITOR_SCAN.get(cache_key)
+    if cached is not None:
+        return cached
+
     UnityPy = _unitypy(pylibs)
     try:
         from UnityPy.helpers.TypeTreeGenerator import TypeTreeGenerator
@@ -298,6 +310,7 @@ def _ui_literals(kces_dir, pylibs=None):
     env.typetree_generator = gen
 
     found = {}
+    terms = set()
     for o in env.objects:
         if o.type.name != 'MonoBehaviour':
             continue
@@ -311,6 +324,11 @@ def _ui_literals(kces_dir, pylibs=None):
         _walk_strings(tree, '', pairs)
         for path, value in pairs:
             leaf = path.rsplit('.', 1)[-1]
+            if leaf.lower().endswith('term'):
+                key = value.strip()
+                if key:
+                    terms.add(key)
+                continue
             if leaf in UI_TEXT_FIELDS:
                 pass
             elif leaf == 'Name' and DROPDOWN_NAME in path:
@@ -321,7 +339,39 @@ def _ui_literals(kces_dir, pylibs=None):
             if len(v) < 2 or not CJK.search(v) or JUNK.match(v):
                 continue
             found.setdefault(v, set()).add('ui')
-    return found
+
+    result = (found, terms)
+    _EDITOR_SCAN[cache_key] = result
+    return result
+
+
+def _ui_literals(kces_dir, pylibs=None):
+    """序列化在 UI 组件里的日文。"""
+    return _editor_scan(kces_dir, pylibs)[0]
+
+
+def _term_fallbacks(kces_dir, pylibs=None):
+    """组件引用了、但语言表里没有的 Term：I2 回落显示的是键尾那段日文。
+
+    本作的 Term 命名是 `路径/名字_日文`，缺词条时界面显示的是最后一段下划线之后的内容：
+    `SceneEditCategory/EditCategory/HeadSub_頭カスタム` → 「頭カスタム」。
+    这类标签（分类页签、配置项）不在语言表里，只能从组件引用倒推；实测 214 个引用键里
+    有 144 个不在语言表、可倒推出 114 条显示串，其中绝大多数同一句已在别处译过。
+    """
+    terms = _term_table(kces_dir, pylibs)
+    keys = _editor_scan(kces_dir, pylibs)[1]
+    out = {}
+    for term in keys:
+        if term in terms:
+            continue
+        tail = term.rsplit('/', 1)[-1]
+        if '_' in tail:
+            tail = tail.split('_', 1)[1]
+        tail = tail.strip()
+        if not tail or len(tail) > 30 or not CJK.search(tail) or JUNK.match(tail):
+            continue
+        out[tail] = {'fallback'}
+    return out
 
 
 def _code_literals(kces_dir):
@@ -611,6 +661,12 @@ def _src_ui(kces_dir, pylibs, dump):
     return None, _as_kinds(ui)
 
 
+def _src_term_fallbacks(kces_dir, pylibs, dump):
+    fallback = _term_fallbacks(kces_dir, pylibs)
+    print('缺词条标签：    %d 条' % len(fallback))
+    return None, _as_kinds(fallback)
+
+
 def _src_code(kces_dir, pylibs, dump):
     code = _code_literals(kces_dir)
     print('程序集字面量：  %d 条' % len(code))
@@ -636,7 +692,7 @@ def _src_runtime(kces_dir, pylibs, dump):
 
 
 #: 来源登记表；顺序即打印顺序，不影响合并结果
-SOURCES = (_src_language_table, _src_ui, _src_code, _src_parts, _src_runtime)
+SOURCES = (_src_language_table, _src_ui, _src_term_fallbacks, _src_code, _src_parts, _src_runtime)
 
 
 def _sources(kces_dir, pylibs=None, dump=None, parts=True):
