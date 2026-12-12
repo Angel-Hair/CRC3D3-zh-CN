@@ -34,6 +34,7 @@ COLS = {'ja': 0, 'en': 1, 'zh': 2, 'tw': 3}
 
 KANA = re.compile(r'[\u3040-\u30ff]')
 CJK = re.compile(r'[\u3040-\u30ff\u4e00-\u9fff]')
+KANJI = re.compile(r'[\u4e00-\u9fff]')
 JUNK = re.compile(r'^[\s0-9\-+*/\\.,:;%#@!?~=_|<>\[\]{}()"\']+$')
 
 
@@ -336,7 +337,12 @@ def _editor_scan(kces_dir, pylibs=None):
             else:
                 continue
             v = value.strip()
-            if len(v) < 2 or not CJK.search(v) or JUNK.match(v):
+            # 单字标签也要收：部位/参数名（尻・幅・首・腹…）在编辑器里就是一个字，
+            # 早期要求 len>=2 把它们全挡掉了，实机 dump 里出现「幅」就是这么漏的。
+            # 但单字**假名**是字体预览的样张（「あ」这类），不是界面文案，跳过。
+            if not v or not CJK.search(v) or JUNK.match(v):
+                continue
+            if len(v) == 1 and not KANJI.search(v):
                 continue
             found.setdefault(v, set()).add('ui')
 
