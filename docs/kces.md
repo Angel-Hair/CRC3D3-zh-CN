@@ -121,8 +121,9 @@ LZ4 块里所有非 UTF-8 字节都会被替换成 `?`，文件头 `9a c7 1b 62`
 正确做法是 `encode('utf-8', 'surrogateescape')` 原样往返（`menuassets.normalize_bytes()`）。
 
 **实测规模**（293 个 `.aba`，其中只有 13 个真的带菜单）：3,689 个 Menu、1,953 个部件名、
-1,093 条说明文本；扣掉随包已发的，缺口约 2,000 条，按 `categoryText` 可分成
-`null_mpn`（颜色/素体）、`set_mywear`、`skirt`、`underwear` 等十几组，适合分组统一术语后再翻。
+1,093 条说明文本，**已全部入库**（`translations/zh-CN/kces_parts_*.jsonl`）。规模按
+`categoryText` 分组（`null_mpn` 颜色/素体、`set_mywear`、`skirt`、`underwear` 等十几组），
+翻译时先用一份词根表统一术语——见 `translations/GLOSSARY.md` §5.1。
 
 **译文按日文原文匹配，不按词条键匹配。** 原因是运行期拿到的是「已翻译成某种语言之后的字符串」，
 词条键在那一刻已经不在手里了。代价是同一句日文对应多个不同译法时无法区分（实测没有出现）。
