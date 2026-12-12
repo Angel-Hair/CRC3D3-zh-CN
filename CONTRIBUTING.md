@@ -20,6 +20,14 @@ pip install -r tools\requirements.txt      # UnityPy、lz4、fontTools、TypeTre
 
 产物在 `dist/`（本体）与 `dist/kces/`（编辑器），可直接覆盖到各自目录测试。
 
+## 文档编写约束
+
+文档的编写/修改注意三个点：
+
+1. 不冗余（不必要的、不经常遇到的、后面遇不到的等等内容不要写）；
+2. 文章结构清晰；
+3. 可读性（非明确指向代码的问题，不要有太多代码描写）。
+
 ## 四类工作
 
 ### 一、补译文
@@ -42,7 +50,7 @@ python tools\l10n.py script extract --only-missing   # 剧本对白 + 右侧弹�
 只有**运行时才拼出来**的少数文本拿不到，靠实机 dump 收集：启动游戏，走到对应界面即可，
 未命中的原文会累积到 `dump/untranslated.txt`，用 `l10n.py dump analyze` 清洗成待译清单。
 
-**角色编辑器**单独一条产线，全程不用开游戏：
+**角色编辑器**的单独产线：
 
 ```powershell
 python tools\l10n.py kces collect      # 扫描语言表/界面文本/程序集字面量/部件菜单，产出待译清单
@@ -58,8 +66,9 @@ python tools\l10n.py kces pair --raw <译好的纯文本>
 {"original":"閉じる","text":"关闭"}
 ```
 
-三条硬性要求：`original` 与原文逐字一致（换行用真实换行，不要写字面的 `\n`）；
-保留 `{0}`、`[HF]`、`<color=...>` 这类占位符与标签；同一术语与 `translations/GLOSSARY.md` 一致。
+- `original` 与原文逐字一致（换行用真实换行，不要写字面的 `\n`）；
+- 保留 `{0}`、`[HF]`、`<color=...>` 这类占位符与标签；
+- 同一术语与 `translations/GLOSSARY.md` 一致。
 
 **大批量翻译建议用子代理并行**，经验见 `docs/SUBAGENT-PLAYBOOK.md`。
 
@@ -73,8 +82,11 @@ python tools\l10n.py textures build --src <交付目录>   # 生成发货 zip
 python tools\l10n.py textures deploy                   # 解到 dist
 ```
 
-三条约定：文件名用清单里的名字；**尺寸以 `textures/ui-textures-manifest.tsv` 为准**
-（1.3.1 的 `list.tsv` 已过时，别照它拉伸）；与原图逐像素相同的一律视为「未改动」，不入包。
+注意：
+- 文件名用清单里的名字；
+- **尺寸以 `textures/ui-textures-manifest.tsv` 为准**
+  （1.3.1 的 `list.tsv` 可能会过时，别照它拉伸）；
+- 与原图逐像素相同的一律视为「未改动」，不入包。
 
 ### 三、修插件
 
@@ -146,14 +158,13 @@ python tools\l10n.py sprites refs --baseline <旧版游戏目录>   # 哪些贴�
 - `HideManagerGameObject` 是否仍为 `true`（升级包不动它，但重装 BepInEx 会重置）。
 - 贴图尺寸有没有变：`textures manifest` 重扫后跑 `textures check`，尺寸对不上的图会列出来，需要重新嵌。
 
-**角色编辑器**与本体同一个升级程序分发，但改动节奏不同：1.4.0 的编辑器部分只带了一个外观 DLC，
-语言表与程序集都没动，翻译量是 0。升级后：
+**角色编辑器**升级后：
 
 ```powershell
 python tools\l10n.py kces collect      # 语言表或界面文本有变动会体现为待译条目
 ```
 
-语言表被整体替换过还要重跑 `kces import`（它按词条键把旧译文折成日文原文，表一变结果就变）。
+语言表被整体替换过还要重跑 `kces import`。
 编辑器的补丁点见 [`docs/kces.md`](docs/kces.md)。
 
 ## 术语规则（重要）

@@ -6,7 +6,7 @@
 ## 1. 它和本体是什么关系
 
 《CRC 3D 3》附带的角色编辑器（CR EditSystem，KISS 内部代号 KCES2）是**另一个 Unity 程序**，
-装在自己的目录（通常叫 `kcesplg_crc3d3`）里，也可以完全脱离游戏目录单独安装。
+装在自己的目录里，也可以完全脱离游戏目录单独安装。
 
 | 维度 | 本体 CRC 3D 3 | 角色编辑器 |
 |---|---|---|
@@ -33,11 +33,7 @@ Japanese / English / Chinese (Simplified) / Chinese (Traditional)
 这个列表只有 `ja` 和 `en`。配置界面的语言下拉照它填充，设置语言时也照它校验，
 于是中文语言码会被改回 `ja`。
 
-补丁只做两件事：让那个列表多一项 `zh-CN`，让下拉框能显示「简体中文」。
-
-**为什么不沿用旧的「把中文写进日语列」**：那是绕过白名单的权宜做法，代价是丢掉日文原文，
-而且每次游戏更新语言表都要重打包 385 KB 的游戏文件。改用官方简中列之后，游戏文件一个字节都不动，
-想切回日语随时能切。
+补丁只两件事：让那个列表多一项 `zh-CN`，让下拉框能显示「简体中文」。
 
 ### 未翻译的条目会显示什么
 
@@ -134,15 +130,10 @@ Menu         = indexed array，宽度 21/22/26/27/28/30/31/32，槽位不随宽�
 实现见 `tools/l10n_lib/menuassets.py`，槽位语义与线格式依据 MeidoSerialization 的
 `service/KCES/menuassets.go` 与 `serialization/KCES/msgpack/msgpack.go`。
 
-**这里踩过一次的坑**：把 TextAsset 的 `m_Script` 当 str 再 `encode('utf-8', 'replace')`，
+**这里踩过的坑**：把 TextAsset 的 `m_Script` 当 str 再 `encode('utf-8', 'replace')`，
 LZ4 块里所有非 UTF-8 字节都会被替换成 `?`，文件头 `9a c7 1b 62` 变成 `3f 3f 1b 62`，
 于是整份数据看起来像"明文与二进制混排、切不出条目"，一度误判成"只能实机 dump"。
 正确做法是 `encode('utf-8', 'surrogateescape')` 原样往返（`menuassets.normalize_bytes()`）。
-
-**实测规模**（293 个 `.aba`，其中只有 13 个真的带菜单）：3,689 个 Menu、1,953 个部件名、
-1,093 条说明文本，**已全部入库**（`translations/zh-CN/kces_parts_*.jsonl`）。规模按
-`categoryText` 分组（`null_mpn` 颜色/素体、`set_mywear`、`skirt`、`underwear` 等十几组），
-翻译时先用一份词根表统一术语——见 `translations/GLOSSARY.md` §5.1。
 
 **译文按日文原文匹配，不按词条键匹配。** 原因是运行期拿到的是「已翻译成某种语言之后的字符串」，
 词条键在那一刻已经不在手里了。代价是同一句日文对应多个不同译法时无法区分（实测没有出现）。
@@ -158,33 +149,3 @@ python tools\l10n.py doctor                # 自检会分别报告游戏目录�
 
 目录解析顺序是 `--kces` → 环境变量 `CRC3D3_KCES_DIR` → 仓库根 `.kcespath` →
 `<游戏目录>/kcesplg_crc3d3` → 同级扫描，标记文件是 `CR EditSystem.exe`。
-
-## 5. 排障
-
-| 现象 | 看什么 |
-|---|---|
-| 中文全是方框 | 日志有没有 `font active`；`Font/NameStack` 里的字体系统里装没装 |
-| 语言列表里没有「简体中文」 | 日志有没有 `中文选项已打开`；没有说明补丁点没找到，多半是游戏版本变了 |
-| 能选中文但界面仍是日文 | 先看 `dump/untranslated.txt` 有没有那条文本；没有说明钩子没跑 |
-| 后半程界面不再刷新 | 日志的 `driver: 驱动点 N 个`，N 为 0 说明两个驱动点都没装上 |
-| 字体风格与原版差很多 | 属预期，见 §3；可在配置里改字体栈 |
-
-运行期计数写在 `dump/stats.json`，字段含义与本体那份一致。
-
-## 6. 游戏更新后要做什么
-
-编辑器与本体由同一个升级程序分发，但两者改动节奏不同：1.4.0 的编辑器部分只有一个外观 DLC，
-语言表与程序集都没动，翻译量是 0。
-
-升级后按顺序确认：
-
-```
-python tools\l10n.py kces collect       # 语言表或 UI 有变动会直接体现为待译条目
-build\build.ps1                         # 补丁点改名会体现在编译或运行日志里
-```
-
-要确认的补丁点：`Product.supportedSystemLanguageCode`、`ConfigUIManager.LanguageCodeToLanguageName`、
-`GameMain.Update`、`UnityEngine.UI.Text.OnEnable` / `set_text`。
-
-**语言表被整体替换过就要重跑 `kces import`**：它按词条键把旧译文折成日文原文，语言表一变，
-折出来的结果就跟着变。

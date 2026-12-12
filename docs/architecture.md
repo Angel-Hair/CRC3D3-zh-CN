@@ -227,5 +227,3 @@ BepInEx 官方排障文档记录过这个现象：游戏切场景时会把 BepIn
 | 贴图错位/拉伸 | 替换图尺寸与当前 sprite 不符 | 日志有 `sprite size mismatch`；按新清单重嵌，不能缩放 |
 | 打开整屏页顿一下 | 大图首次解码 | 属一次性开销；可调 `PreloadMaxPixels` |
 | 周期性卡顿（每几秒一顿，帧率不掉） | 0.3.2 及以前：补扫每秒全量遍历 + 每 2 秒写 stats + `sceneLoaded` 处理器泄漏；贴图 `SweepInterval` 被误开 | 升到 0.3.5；确认 `crc3d3.uisprites.cfg` 的 `SweepInterval = 0`；看 `stats.json` 的 `sweepMsMax`（应 <1）与 `hosts` |
-| dump 很大 | 这些行没有译文 | 先补译；补扫会抑制已有译文的逐字帧 |
-| 编辑器里部分文本仍是日文 | 编辑器是独立进程 | 见 `docs/workflow.md` |

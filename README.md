@@ -1,8 +1,8 @@
 # CRC3D3 简体中文汉化
 
-《カスタムロマンスシティ3D3 / Custom Romance City 3D3》的简体中文补丁。
+《カスタムロマンスシティ3D3 / Custom Romance City 3D3》以及KCES2（KissCharacter EditSystem/CR EditSystem）的简体中文补丁。
 
-发行两个**互不依赖**的包，可以只装其中一个：
+以下两个包**互不依赖**，可以只装其中一个：
 
 | 包 | 目标 | 说明 |
 |---|---|---|
@@ -14,7 +14,6 @@
 | 项 | 版本 | 相关 |
 |---|---|---|
 | 游戏 | CRC3D3（1.4.0） | [游戏更新补丁地址](https://crc3d3.jp/update/) |
-| 角色编辑器 | 1.4.0 更新后的 `CR EditSystem.exe`（13605） | 与游戏本体同包装机 |
 | BepInEx | 5.4.23.2 起（更新的 5.4.x 均可） | [BepInEx Releases](https://github.com/BepInEx/BepInEx/releases) |
 
 ## 汉化覆盖范围
@@ -26,7 +25,7 @@
 | 界面文本 | 完成 | 预制体静态文字与程序集硬编码文案已覆盖 |
 | 界面贴图 | **进行中** | 烘焙在贴图里的文字：477 张目标中 196 张已嵌字并运行时替换，107 张待嵌字，174 张英文UI/LOGO 无需处理 |
 | 数据表文案 | 完成 | 商品名、地点、事件、SNS 正文、约会路线等 4,661 条 |
-| 角色编辑器 | 完成 | 语言表词条 + 界面文本 + 硬编码文案 + 部件名/说明文本（`.menuassets`），去重 8,543 条；中文语言选项由补丁打开 |
+| 角色编辑器 | 完成 | 语言表词条 + 界面文本 + 硬编码文案 + 部件名/说明文本，去重 8,543 条 |
 
 ### 界面贴图（已有嵌字进行中）
 
@@ -71,44 +70,9 @@ BepInEx/
 
 ### 角色编辑器
 
-单独一个包，与本体补丁**互不依赖**，编辑器装在哪里都能用（不必在游戏目录下）。
+**角色编辑器为独立程序，需要在其目录下单独再装一份 BepInEx**
 
-在编辑器目录（含 `CR EditSystem.exe` 的那一层，通常叫 `kcesplg_crc3d3`）装一份 BepInEx 5，
-再把 `crc3d3-kces-zh-<版本>.zip` 解压到任意位置，执行：
-
-```
-.\install.ps1 -KcesDir "你的编辑器目录"
-```
-
-启动后到 **配置 → 系统语言** 选「简体中文」。原理、切语言与排障见 [`docs/kces.md`](docs/kces.md)。
-
-## 确认是否生效
-
-看 `BepInEx/LogOutput.log`。本体出现这几行说明成功：
-
-```
-[Info   :CRC3D3 Chinese Font Patch] font patch active (ReadFontAssetDefinition).
-[Info   :CRC3D3 Chinese Text Replace] catalog 82689 keys / 183 files ...
-[Info   :CRC3D3 Chinese Text Replace] TMP hooks installed: 19
-[Info   :CRC3D3 Chinese Text Replace] KAG hook installed: KagScript.GetText
-[Info   :CRC3D3 Chinese Text Replace] periodic driver installed: 2 point(s)
-[Info   :CRC3D3 Chinese UI Sprites] sprite patch active: 196 file(s) in textures
-[Info   :CRC3D3 Chinese UI Sprites] sprite hooks installed: 4
-```
-
-`font patch active` 决定中文是否出方框，`KAG hook installed` 决定剧情是否变中文，
-`sprite patch active` 决定画在贴图里的界面文字是否变成中文。
-
-编辑器看它自己那份 `BepInEx/LogOutput.log`：
-
-```
-[Info   :CRC3D3 KCES Chinese Patch] font active: ...
-[Info   :CRC3D3 KCES Chinese Patch] language: 中文选项已打开（2/2 个补丁点）
-[Info   :CRC3D3 KCES Chinese Patch] TMP/UGUI hooks installed: 12
-[Info   :CRC3D3 KCES Chinese Patch] driver: 驱动点 2 个
-```
-
-`font active` 决定中文是否出方框，`中文选项已打开` 决定配置界面里能不能选到「简体中文」。
+安装方式参考本体安装方式即可。
 
 ## 卸载
 
@@ -138,16 +102,6 @@ BepInEx/
 **打开某些界面会顿一下**
 整屏大图的汉化首次显示要解码，大概 10~30 ms。嫌明显可把 `crc3d3.uisprites.cfg` 的
 `PreloadMaxPixels` 调大（会多占显存），或把 `Preload` 关掉。
-
-**角色编辑器里中文全是方框**
-字体没换成系统字体。看编辑器的 `LogOutput.log` 有没有 `font active`，再确认
-`crc3d3.kces.zh.cfg` 的 `Font/NameStack` 里至少有一个你机器上装有的中文字体。
-
-**角色编辑器的语言列表里没有「简体中文」**
-日志里没有 `中文选项已打开`，说明补丁点没找到——多半是编辑器版本变了，附日志提 Issue。
-
-**编辑器能选简体中文，但界面还是日文**
-未翻译的条目会自动回落显示日文原文。缺口会累积到编辑器插件目录下的 `dump/untranslated.txt`。
 
 ## 目录说明
 
