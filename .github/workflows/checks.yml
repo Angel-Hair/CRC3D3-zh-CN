@@ -15,7 +15,7 @@ jobs:
           python-version: '3.12'
 
       - name: 安装测试依赖
-        run: pip install pytest
+        run: pip install pytest msgpack lz4
 
       - name: 译文校验
         run: python tools/l10n.py verify
