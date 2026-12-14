@@ -50,15 +50,20 @@ namespace Crc3d3.Zh.Hooks
 
         private static void Postfix(ref string __result)
         {
-            if (!Services.Active || !Services.TranslateScript) return;
-            if (string.IsNullOrEmpty(__result)) return;
+            if (!Services.Active) return;
 
             try
             {
+                // 每次 GetText 都是一条新剧本行：先结束上一行的逐字帧抑制窗口，
+                // 否则未命中译文的新行会继承旧窗口，把前缀相同的真实缺口一并吞掉。
+                Services.Dump.EndLine();
+
+                if (!Services.TranslateScript || string.IsNullOrEmpty(__result)) return;
+
                 string translated;
                 if (!Services.Catalog.TryTranslate(__result, out translated) || translated == __result) return;
 
-                // 通知 dump：这一行已有译文，后面的逐字帧不再当“未译”写盘
+                // 本行已有译文：开启抑制窗口，后面的逐字帧不再当“未译”写盘
                 Services.Dump.BeginLine(translated);
                 Services.Diag.KagLines++;
                 __result = translated;

@@ -14,7 +14,6 @@ namespace Crc3d3.Zh.Core
         public long UiHits;
         public long KagLines;
         public long AnimLines;
-        public long Replacements;
         public long DepthSkips;
         public long SubstLines;
 
@@ -80,7 +79,6 @@ namespace Crc3d3.Zh.Core
                 Append(sb, "tplHits", catalog.TemplateHits.ToString(CultureInfo.InvariantCulture)).Append(',');
                 Append(sb, "memoHits", catalog.MemoHits.ToString(CultureInfo.InvariantCulture)).Append(',');
                 Append(sb, "animHits", AnimLines.ToString(CultureInfo.InvariantCulture)).Append(',');
-                Append(sb, "replacements", Replacements.ToString(CultureInfo.InvariantCulture)).Append(',');
                 Append(sb, "depthSkips", DepthSkips.ToString(CultureInfo.InvariantCulture)).Append(',');
                 Append(sb, "substLines", SubstLines.ToString(CultureInfo.InvariantCulture)).Append(',');
                 Append(sb, "dumped", Dumped.ToString(CultureInfo.InvariantCulture)).Append(',');

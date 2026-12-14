@@ -38,13 +38,14 @@ namespace Crc3d3.Zh.Core
             SuppressDialogueFrames = suppressFrames;
         }
 
-        /// <summary>由 KAG 钩子调用：当前行已有译文，逐字帧不再 dump。</summary>
+        /// <summary>由对白入口调用：当前行已有译文，逐字帧不再 dump。</summary>
         public void BeginLine(string translated)
         {
             if (!SuppressDialogueFrames) return;
             _currentLine = translated;
         }
 
+        /// <summary>新的一行开始或动画结束时调用，结束上一行的逐字帧抑制窗口。</summary>
         public void EndLine()
         {
             _currentLine = null;

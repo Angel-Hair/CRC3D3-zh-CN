@@ -327,6 +327,11 @@ internal static class Program
         Eq("1", sink.DumpedCount.ToString(), "dumped unique");
         Eq("1", sink.DumpUntranslated ? "1" : "0", "dump enabled");
 
+        sink.EndLine();
+        sink.MaybeDump("你", false);              // 窗口已关闭，同样的前缀现在应写入
+        Eq("2", sink.SuppressedCount.ToString(), "suppressed frames after EndLine");
+        Eq("2", sink.DumpedCount.ToString(), "dumped after EndLine");
+
         sink.LogReplacement("閉じる", "关闭");
         sink.LogReplacement("閉じる", "关闭");
         Eq("1", sink.ReplacedCount.ToString(), "replaced unique");
@@ -336,8 +341,9 @@ internal static class Program
         string untranslated = Path.Combine(dir, "dump", "untranslated.txt");
         Check(File.Exists(untranslated), "untranslated exists");
         string[] lines = File.ReadAllLines(untranslated, Encoding.UTF8);
-        Eq("1", lines.Length.ToString(), "untranslated line count");
+        Eq("2", lines.Length.ToString(), "untranslated line count");
         Eq("別の文", lines[0], "untranslated content");
+        Eq("你", lines[1], "untranslated after EndLine");
 
         string replaced = Path.Combine(dir, "dump", "replaced.txt");
         Check(File.Exists(replaced), "replaced exists");
@@ -363,6 +369,7 @@ internal static class Program
         string json = File.ReadAllText(path, Encoding.UTF8);
         Check(json.Contains("\"version\":\"2.0.0\""), "stats version");
         Check(json.Contains("\"kagHits\":\"2\""), "stats kag hits");
+        Check(!json.Contains("\"replacements\""), "stats has no dead replacements key");
         Check(json.Contains("\"spriteHits\":\"7\""), "stats sprite hits");
         Check(json.Contains("\"spriteSweepMsMax\":\"1.5\""), "stats sprite sweep");
         Check(json.TrimEnd().EndsWith("}"), "stats closes");
@@ -405,5 +412,4 @@ internal static class Program
         Check(!SpriteNames.TryResolve(null, "nw_ok", out file), "resolve null files");
     }
 }
-
 

@@ -170,8 +170,6 @@ namespace Crc3d3.Zh.Hooks
                     {
                         Services.Dump.LogReplacement(original, translated);
                         value = translated;
-                        // 这一行已经是中文了；随后的打字机帧不该再当"未译"写盘
-                        Services.Dump.BeginLine(translated);
                         Services.Diag.UiHits++;
                         return;
                     }
@@ -326,7 +324,6 @@ namespace Crc3d3.Zh.Hooks
 
                 Services.Dump.LogReplacement(current, translated);
                 set(target, translated);
-                Services.Dump.BeginLine(translated);
                 Services.Diag.UiHits++;
             }
             catch
@@ -501,7 +498,6 @@ namespace Crc3d3.Zh.Hooks
 
                 Services.Dump.LogReplacement(current, translated);
                 t.text = translated;
-                Services.Dump.BeginLine(translated);
                 Services.Diag.UiHits++;
                 Services.Diag.SweepHits++;
                 Remember(id, t.text);
@@ -540,7 +536,6 @@ namespace Crc3d3.Zh.Hooks
 
                 Services.Dump.LogReplacement(current, translated);
                 t.text = translated;
-                Services.Dump.BeginLine(translated);
                 Services.Diag.UiHits++;
                 Services.Diag.SweepHits++;
                 Remember(id, t.text);
