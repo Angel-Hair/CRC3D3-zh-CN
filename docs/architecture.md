@@ -136,7 +136,8 @@ Crc3d3ChineseFont.dll
 
 BepInEx 官方排障文档记录过这个现象：游戏切场景时会把 BepInEx 的管理器对象一起销毁，
 之后插件的 `Update` / `OnGUI` 再也不被调用，表现为"插件加载正常但不生效"。
-本作正是这种情况。安装脚本会自动改这一项。
+本作正是这种情况。发行包内置的 BepInEx 已把 `BepInEx/config/BepInEx.cfg` 预置为
+`HideManagerGameObject = true`，不再依赖安装脚本；若换成自装 BepInEx 或该配置被覆盖，需保持它为 `true`。
 
 ### 4.2 `OnDestroy` 里不能撤钩子
 
@@ -219,7 +220,7 @@ BepInEx 官方排障文档记录过这个现象：游戏切场景时会把 BepIn
 
 | 现象 | 原因 | 处理 |
 |---|---|---|
-| 只有标题画面中文 | `HideManagerGameObject` 为 false，或 `OnDestroy` 里撤了钩子 | 见 §4，两条一起查 |
+| 只有标题画面中文 | `HideManagerGameObject` 被改回 false，或 `OnDestroy` 里撤了钩子 | 见 §4，两条一起查；确认 `BepInEx.cfg` 仍为 true（发行包已预置） |
 | 中文显示方框 | donor 未注入 | 看 `font patch active` 与 `prewarm missing=0` |
 | 剧情日文、界面中文 | 对白钩子未装 | 看日志有无 `KAG hook installed`；确认游戏版本 |
 | 对白开头闪一帧日文 | 走了打字机兜底而非主路径 | 属兜底路径，主路径不会出现 |

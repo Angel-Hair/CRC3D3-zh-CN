@@ -28,6 +28,9 @@ jobs:
       - name: 界面贴图清单
         run: python tools/l10n.py textures report
 
+      - name: 内置 BepInEx 校验
+        run: python build/package.py --verify-bepinex
+
       - name: Python 单测
         run: python -m pytest tests -q
 

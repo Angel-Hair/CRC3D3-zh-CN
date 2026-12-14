@@ -24,7 +24,7 @@ python tools\l10n.py doctor                               # 自检
 game/
 ├─ CRC 3D 3.exe
 ├─ CRC 3D 3_Data/          （至少要 Managed/ 才能编译）
-├─ BepInEx/                （已装好的 BepInEx 5，含 core/）
+├─ BepInEx/                （编译所需的 BepInEx 5，含 core/；发行包已内置）
 ├─ kcesplg_crc3d3          （游戏指向的角色编辑器）
 └─ ...
 ```

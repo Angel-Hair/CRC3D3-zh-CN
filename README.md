@@ -1,20 +1,21 @@
 # CRC3D3 简体中文汉化
 
-《カスタムロマンスシティ3D3 / Custom Romance City 3D3》以及KCES2（KissCharacter EditSystem/CR EditSystem）的简体中文补丁。
+《カスタムロマンスシティ3D3 / Custom Romance City 3D3》及其配套的 KCES2（KissCharacter EditSystem/CR EditSystem）的简体中文补丁。
 
-以下两个包**互不依赖**，可以只装其中一个：
+以下两个包**互不依赖**，可选装：
 
-| 包 | 目标 | 说明 |
-|---|---|---|
-| `crc3d3-zh-<版本>.zip` | 游戏本体 | 字体 + 界面文本 + 剧情对白 + 界面贴图 |
-| `crc3d3-kces-zh-<版本>.zip` | 角色编辑器 | 字体 + 界面文本；编辑器装在哪儿都能用 |
+| 包 | 目标 |
+|---|---|
+| `crc3d3-zh-<版本>.zip` | 游戏本体 |
+| `crc3d3-kces-zh-<版本>.zip` | 角色编辑器 | 
 
 ## 适配版本
 
 | 项 | 版本 | 相关 |
 |---|---|---|
 | 游戏 | CRC3D3（1.4.0） | [游戏更新补丁地址](https://crc3d3.jp/update/) |
-| BepInEx | 5.4.23.2 起（更新的 5.4.x 均可） | [BepInEx Releases](https://github.com/BepInEx/BepInEx/releases) |
+| 编辑器 | 版本号：13605（1.4.0 更新后的） | 更新随游戏补丁提供 |
+| BepInEx | 5.4.23.6 | 发行包已内置，无需另装 |
 
 ## 汉化覆盖范围
 
@@ -37,17 +38,20 @@
 
 ### 游戏本体
 
-**第一步：装 BepInEx 5**
+解压到游戏根目录（与 `CRC 3D 3.exe` 同级），如提示覆盖确认即可。（0.3.5及更早版本所附的安装脚本不再提供）
 
-从 [BepInEx Releases](https://github.com/BepInEx/BepInEx/releases) 下载 `BepInEx_win_x64_5.4.x`，
-解压到游戏根目录（与 `CRC 3D 3.exe` 同级）。启动游戏一次，确认根目录出现 `BepInEx` 文件夹。
+注意：本包会更新 BepInEx 核心，并用随包的 `BepInEx/config/BepInEx.cfg` 覆盖原配置（预置项已开启），**所以如果你之前对 BepInEx 全局设置有过修改会被重置**。
 
-**第二步：放入本补丁**
-
-把发行包解压到游戏根目录合并。完成后应是这样：
+装完后应是这样：
 ```
 CRC 3D 3.exe
+winhttp.dll
+doorstop_config.ini
+.doorstop_version
 BepInEx/
+├─ core/
+├─ config/
+│  └─ BepInEx.cfg
 └─ plugins/
    └─ Crc3d3ChineseFont/
       ├─ Crc3d3ChineseFont.dll
@@ -57,27 +61,16 @@ BepInEx/
       └─ textures/*.png
 ```
 
-**第三步：必要配置（必须）**
-
-把 `BepInEx/config/BepInEx.cfg` 里的 `HideManagerGameObject` 改成 `true`
-
-以下两种方式任选其一：
-
-- **自动**：在游戏根目录打开 PowerShell，运行 `.\install.ps1`
-  （它会检测游戏目录、设置该项、并复制插件与译文。右键"使用 PowerShell 运行"可能被执行策略拦截，建议在 PowerShell 窗口里执行）
-- **手动**：打开 `BepInEx/config/BepInEx.cfg`，找到 `[Chainloader]` 段下的
-  `HideManagerGameObject`，改为 `HideManagerGameObject = true`
-
 ### 角色编辑器
 
-**角色编辑器为独立程序，需要在其目录下单独再装一份 BepInEx**
-
-安装方式参考本体安装方式即可。
+编辑器是独立程序，需要单独安装一份。把 `crc3d3-kces-zh-<版本>.zip` 解压到编辑器目录
+（与 `CR EditSystem.exe` 同级）并覆盖同名文件即可。包内同样内置 BepInEx 与预置配置。
 
 ## 卸载
 
-删除 `BepInEx/plugins/Crc3d3ChineseFont/` 即可，游戏原始文件未被改动。
-编辑器同理，删除它目录下的 `BepInEx/plugins/Crc3d3KcesZh/`。
+删除 `BepInEx/plugins/Crc3d3ChineseFont/` 即可卸载补丁，游戏原始文件未被改动。
+如果该目录下的 BepInEx 只用于本补丁、没有其它插件，可一并删除 `BepInEx/`、`winhttp.dll`、
+`doorstop_config.ini`、`.doorstop_version`。编辑器同理，删除 `BepInEx/plugins/Crc3d3KcesZh/`。
 
 ## 常见问题
 
@@ -85,7 +78,8 @@ BepInEx/
 字体补丁没生效。确认 DLL 在 `plugins` 下，日志里有 `font patch active` 与 `prewarm missing=0`。
 
 **界面是中文，但某一类界面一直是日文**
-先确认 `BepInEx/config/BepInEx.cfg` 里 `HideManagerGameObject = true`。
+先确认 `BepInEx/config/BepInEx.cfg` 里 `HideManagerGameObject = true`。发行包已经预置该项；
+如果被其它 BepInEx 安装或工具改回 `false`，改回 `true` 后重启游戏。
 这一项没开时，BepInEx 的管理器对象会被场景销毁，补丁只在标题画面有效。
 
 **剧情仍是日文**
@@ -114,7 +108,8 @@ BepInEx/
 | `tools/` | 统一 CLI（`l10n.py`）与 IL 查看器 |
 | `textures/` | 界面贴图：协作母版、当前版本清单、状态表、发货包 |
 | `docs/` | 技术文档 |
-| `dist/` | 本体的安装脚本与编译产物；`dist/kces/` 是编辑器的 |
+| `dist/` | 本体的编译产物；`dist/kces/` 是编辑器的 |
+| `vendor/bepinex/` | 内置到发行包的 BepInEx 官方原件与预置 cfg |
 | `build/` | 构建与打包脚本 |
 | `game/` | 可选：游戏放在这里可被自动找到 |
 
@@ -136,6 +131,8 @@ build\build.ps1 -Pack                                    # 额外生成两个 zi
 - 产物在 `dist/`（本体）与 `dist/kces/`（编辑器），可直接覆盖到各自目录测试。
   改了 `src/` 必须重新构建并提交两个 DLL。
 - 构建会调用 `textures deploy`，把 `textures/ui-textures-zh.zip` 解到 `dist/` 的插件目录；换一批嵌字图后重跑即可。
+- 发行包由 `build\package.py` 自动装入 `vendor/bepinex/` 的 BepInEx 运行时与预置 cfg，并做哈希与内容自检；
+  只有重新编译 DLL 时才需要本机游戏目录里的 BepInEx 5 程序集作为编译引用。
 - 中间产物占用变大时用 `build\clean.ps1` 清理（默认只清发行暂存，`-Gen` 连提取结果一起删）。
 
 ## 参与
@@ -145,6 +142,7 @@ build\build.ps1 -Pack                                    # 额外生成两个 zi
 ## 许可
 
 代码与文档以 MIT 发布，详见 `LICENSE`。游戏本体及相关资源的权利归 KISS 所有。
+发行包内置第三方运行时 BepInEx（含 UnityDoorstop 等），其许可声明与全文见 `THIRD-PARTY-NOTICES.md`。
 
 仓库内的游戏资源只有 `textures/` 下两组界面贴图：`ui-textures.zip`（1.3.1 原图，嵌字母版）与
 `ui-textures-zh.zip`（已嵌字的替换图）。它们不走文本系统，只能改图，放在这里仅用于汉化协作，

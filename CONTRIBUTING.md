@@ -2,7 +2,7 @@
 
 ## 环境准备
 
-需要 .NET SDK 9、Python 3.10+、BepInEx 5。
+需要 .NET SDK 9、Python 3.10+；编译时需要本机游戏目录内有 BepInEx 5。
 
 ```powershell
 pip install -r tools\requirements.txt      # UnityPy、lz4、fontTools、TypeTreeGeneratorAPI
@@ -155,7 +155,6 @@ python tools\l10n.py sprites refs --baseline <旧版游戏目录>   # 哪些贴�
 
 - 钩子点是否还在：`GameMain.Update`、`KagScript.GetText`、
   `AdvSystem.TextAnimation.StartAnimation`、`TMP_Text.set_text`、`Image.OnEnable`。改名了就得改插件。
-- `HideManagerGameObject` 是否仍为 `true`（升级包不动它，但重装 BepInEx 会重置）。
 - 贴图尺寸有没有变：`textures manifest` 重扫后跑 `textures check`，尺寸对不上的图会列出来，需要重新嵌。
 
 **角色编辑器**升级后：
@@ -183,6 +182,7 @@ python tools\l10n.py kces collect      # 语言表或界面文本有变动会体
 - `python tools\l10n.py terms check` 通过
 - `python tools\l10n.py charset check` 通过（新增译文用字已预热）
 - `python tools\l10n.py textures report` 通过（发货包与清单一致）
+- `python build\package.py --verify-bepinex` 通过（内置 BepInEx 原件、预置 cfg 一致）
 - `python build\package.py --verify-source` 通过（DLL 与源码一致）
 - 未提交任何游戏文件、字体、提取资源（`.gitignore` 已覆盖，但请勿强推）
 - 新增术语已写入术语表

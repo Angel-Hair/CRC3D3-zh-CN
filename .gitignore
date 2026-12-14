@@ -5,6 +5,8 @@ game/*
 .gamepath
 .kcespath
 *.zip
+# 内置到发行包的 BepInEx 官方原件（版本固定，哈希由 build/package.py 校验）
+!vendor/bepinex/**/*.zip
 # 待嵌字的界面贴图包（6.9 MB，单文件，已获准入库）
 !textures/ui-textures.zip
 # 已嵌字的发货包（随补丁分发）
@@ -63,4 +65,3 @@ _*.txt
 build/script/
 build/gen/
 translations/raw/
-
