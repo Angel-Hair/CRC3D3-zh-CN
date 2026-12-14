@@ -5,6 +5,6 @@ namespace Crc3d3.Zh.Kces
     {
         public const string Guid = "crc3d3.kces.zh";
         public const string Name = "CRC3D3 KCES Chinese Patch";
-    public const string Version = "0.5.2";
+    public const string Version = "0.5.3";
     }
 }

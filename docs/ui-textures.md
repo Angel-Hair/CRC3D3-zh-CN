@@ -20,7 +20,7 @@
 | 路径 | 内容 |
 |---|---|
 | `textures/ui-textures.zip` | 1.3.1 导出的 500 张原图，嵌字母版 |
-| `textures/ui-textures-manifest.tsv` | 当前版本的 sprite 名与尺寸（477 行），尺寸基准；1.4.0 复核：名字与尺寸均未变 |
+| `textures/ui-textures-manifest.tsv` | 当前版本的 sprite 名与尺寸（477 行），尺寸基准；1.4.2 复核：名字、尺寸与像素均未变 |
 | `textures/ui-textures-status.tsv` | 每张的状态：shipped / unchanged / pending |
 | `textures/ui-textures-zh.zip` | 实际发布的嵌字图（当前 196 张） |
 | `dist/.../Crc3d3ChineseFont/textures/` | 构建时从发货包解出，随发行包分发 |
