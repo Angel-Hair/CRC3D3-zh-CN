@@ -9,23 +9,25 @@
 | 项 | 数量 |
 |---|---|
 | 真实目标（去重后） | 477 |
-| 已嵌字并随补丁发布 | 196 |
-| 待嵌字 | 107（romsys / start / shop / status / shot / sns） |
-| 英文或 LOGO，无需处理 | 174 |
+| 已嵌字并随补丁发布 | 287 |
+| 待嵌字 | 0 |
+| 未改动/保持原图 | 190 |
 
-补丁按 sprite 名替换，文件名即 sprite 名。剩余图到货后走一遍 `textures build` 即可，不需要改代码。
+其中 16 张交付图仍是 1.3.1 旧尺寸，已按 1.4.4 sprite 的 `m_Rect`/`textureRectOffset`
+补透明内边距（不缩放）。补丁按 sprite 名替换，文件名即 sprite 名；后续有补图时走一遍
+`textures build` 即可，不需要改代码。
 
 ## 2. 资源
 
 | 路径 | 内容 |
 |---|---|
 | `textures/ui-textures.zip` | 1.3.1 导出的 500 张原图，嵌字母版 |
-| `textures/ui-textures-manifest.tsv` | 当前版本的 sprite 名与尺寸（477 行），尺寸基准；1.4.2 复核：名字、尺寸与像素均未变 |
+| `textures/ui-textures-manifest.tsv` | 当前版本的 sprite 名与尺寸（477 行），尺寸基准；1.4.2 复核名字、尺寸与像素均未变，1.4.4 复核名字与尺寸未变 |
 | `textures/ui-textures-status.tsv` | 每张的状态：shipped / unchanged / pending |
-| `textures/ui-textures-zh.zip` | 实际发布的嵌字图（当前 196 张） |
+| `textures/ui-textures-zh.zip` | 实际发布的嵌字图（当前 287 张） |
 | `dist/.../Crc3d3ChineseFont/textures/` | 构建时从发货包解出，随发行包分发 |
 
-`.gitignore` 忽略 `dist/**/textures/`：196 张 PNG 只以 zip 形式入库，构建时再展开。
+`.gitignore` 忽略 `dist/**/textures/`：287 张 PNG 只以 zip 形式入库，构建时再展开。
 
 **尺寸基准是 manifest，不是 zip 里的 `list.tsv`**。1.3.7 改过 30 张图的 sprite 矩形
 （内容没缩放，加了透明内边距），照旧清单拉伸会把字压扁。
@@ -44,8 +46,10 @@ python tools/l10n.py sprites refs                    # 哪些 sprite 还被组�
 判定规则：
 
 - 文件名先做归一化：空格→下划线、`gacha_*`↔`capsuletoy_*`、去掉结尾 `_数字`
-- 尺寸必须与 manifest 一致，不一致拒绝打包并列出
-- 与 1.3.1 原图逐像素相同 → 记为 unchanged，不入包（既没收益，又可能覆盖 1.3.7 改过的同尺寸美术）
+- 与 1.3.1 原图逐像素相同 → 记为 unchanged，不入包；这一步先于尺寸校验，
+  旧尺寸的原图仍算未改动（1.3.7 起 30 个 sprite 只加了透明内边距）
+- 已改动但仍是旧尺寸的图 → 按当前 sprite 的 `m_Rect`/`textureRectOffset` 补透明内边距，不缩放
+- 其余交付图尺寸必须与 manifest 一致，不一致拒绝打包并列出
 - 其余进 shipped
 
 ## 4. 运行时行为

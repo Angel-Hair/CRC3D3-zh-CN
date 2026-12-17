@@ -287,6 +287,27 @@ class TestTextureNames(unittest.TestCase):
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
 
+    def test_unchanged_source_with_new_manifest_size(self):
+        """1.3.7 起 sprite 矩形加了透明内边距；旧尺寸原图仍算未改动，不能报尺寸不符。"""
+        from unittest import mock
+        data = (b'\x89PNG\r\n\x1a\n' + b'\x00\x00\x00\rIHDR'
+                + struct.pack('>II', 640, 480) + b'\x08\x06\x00\x00\x00')
+        tmp = tempfile.mkdtemp(prefix='crc3d3-unchanged-')
+        try:
+            with open(os.path.join(tmp, 'foo.png'), 'wb') as f:
+                f.write(data)
+            manifest = {'foo': {'sprite': 'foo', 'w': 700, 'h': 500,
+                                'bundle': 'data.unity3d', 'sources': ['foo']}}
+            with mock.patch.object(uitextures, '_source_bytes',
+                                   side_effect=lambda n: data if n == 'foo' else None):
+                result = uitextures.audit(tmp, manifest)
+            self.assertEqual(result['unchanged'], ['foo'])
+            self.assertEqual(result['bad_size'], [])
+            self.assertEqual(result['got'], {})
+            self.assertEqual(result['pending'], [])
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
 
 class TestGameDirResolution(unittest.TestCase):
     """游戏目录解析：显式 > 环境变量 > .gamepath > game/ > 同级目录。"""

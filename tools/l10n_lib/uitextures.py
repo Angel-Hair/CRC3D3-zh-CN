@@ -297,10 +297,10 @@ def audit(src, manifest=None):
             continue
         w, h = png_size(path)
         e = manifest[key]
-        if (w, h) != (e['w'], e['h']):
-            bad_size.append((name, (w, h), (e['w'], e['h'])))
-            continue
         # 未改动判断要对照「清单里登记的原始条目名」
+        # 先于尺寸判断：1.3.7 起有 30 个 sprite 只是 m_Rect 加了透明内边距，
+        # 如果交付的还是 1.3.1 原图（哈希未变），即使尺寸对不上现行 manifest，
+        # 也属于「未改动、不需要发货」，不能报成尺寸不符。
         src_name = None
         for candidate in e['sources']:
             if _source_bytes(candidate) is not None:
@@ -308,6 +308,9 @@ def audit(src, manifest=None):
                 break
         if src_name and _identical_to_source(path, src_name):
             unchanged.append(name)
+            continue
+        if (w, h) != (e['w'], e['h']):
+            bad_size.append((name, (w, h), (e['w'], e['h'])))
             continue
         got[key] = {'path': path, 'w': w, 'h': h}
 
