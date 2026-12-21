@@ -60,6 +60,12 @@ I2 的缺译策略是 `Fallback`，回退顺序是：同语系（`zh-TW`）→ �
 游戏自己的每帧方法上，还要补建宿主对象。编辑器这份干脆不建任何对象，只挂 Harmony 与静态事件，
 界面重刷不依赖任何会被销毁的实例。
 
+**从游戏内启动时的环境变量隔离**：本体进程里的 Unity Doorstop 注入成功后会设置
+`DOORSTOP_DISABLE=TRUE`，从游戏启动的编辑器子进程默认继承它；Doorstop 4.6.0 在子进程里看到
+该变量就不再注入，BepInEx 与汉化插件都不会加载。编辑器发行包的 `doorstop_config.ini` 因此
+预置 `ignore_disable_switch = true`（Doorstop 会同时清掉继承的 `DOORSTOP_DISABLE` 与
+`DOORSTOP_INITIALIZED`）。这不影响直接启动编辑器，本体包仍保持官方默认值。
+
 ## 4. 文案从哪来
 
 六个来源，前五个离线可拿，第六个只能实机跑：

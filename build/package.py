@@ -51,6 +51,7 @@ PRODUCTS = {
         'translation_exclude': 'kces_',  # 角色编辑器那批只发给编辑器
         'textures': True,
         'readme': 'README.md',
+        'doorstop_ignore_disable': False,
     },
     'kces': {
         'zip_prefix': 'crc3d3-kces-zh',
@@ -64,6 +65,7 @@ PRODUCTS = {
         'translation_exclude': None,
         'textures': False,
         'readme': os.path.join('docs', 'kces-readme.md'),
+        'doorstop_ignore_disable': True,
     },
 }
 
@@ -140,8 +142,8 @@ def sha256_file(path):
     return h.hexdigest()
 
 
-def config_hide_manager_values(text):
-    """返回 [Chainloader] HideManagerGameObject 的所有取值，用于校验预置 cfg。"""
+def ini_values(text, section_name, key_name):
+    """返回指定节、指定键的所有取值（跳过注释）。"""
     values = []
     section = None
     for raw in text.splitlines():
@@ -151,12 +153,54 @@ def config_hide_manager_values(text):
         if line.startswith('[') and line.endswith(']'):
             section = line[1:-1].strip()
             continue
-        if section != 'Chainloader' or '=' not in line:
+        if section != section_name or '=' not in line:
             continue
         key, value = line.split('=', 1)
-        if key.strip() == 'HideManagerGameObject':
+        if key.strip() == key_name:
             values.append(value.strip())
     return values
+
+
+def config_hide_manager_values(text):
+    """返回 [Chainloader] HideManagerGameObject 的所有取值，用于校验预置 cfg。"""
+    return ini_values(text, 'Chainloader', 'HideManagerGameObject')
+
+
+def set_ini_value(text, section_name, key_name, new_value):
+    """只改指定节里的指定键，保留注释、空行与行尾格式。"""
+    lines = text.splitlines(True)
+    section = None
+    changed = False
+    for i, raw in enumerate(lines):
+        body = raw.rstrip('\r\n')
+        line = body.strip()
+        if not line or line.startswith('#'):
+            continue
+        if line.startswith('[') and line.endswith(']'):
+            section = line[1:-1].strip()
+            continue
+        if section != section_name or '=' not in line:
+            continue
+        key, _value = body.split('=', 1)
+        if key.strip() != key_name:
+            continue
+        lines[i] = key.strip() + ' = ' + new_value + raw[len(body):]
+        changed = True
+    if not changed:
+        raise SystemExit('doorstop_config.ini 缺少 [%s] %s' % (section_name, key_name))
+    return ''.join(lines)
+
+
+def configure_doorstop_ignore_disable(stage):
+    """编辑器从游戏内启动时会继承 DOORSTOP_DISABLE，需让它的 Doorstop 忽略该开关。"""
+    path = os.path.join(stage, 'doorstop_config.ini')
+    with open(path, encoding='utf-8-sig', newline='') as f:
+        text = f.read()
+    if ini_values(text, 'General', 'ignore_disable_switch') == ['true']:
+        return
+    text = set_ini_value(text, 'General', 'ignore_disable_switch', 'true')
+    with open(path, 'w', encoding='utf-8', newline='') as f:
+        f.write(text)
 
 
 def verify_bepinex(verbose=True):
@@ -239,6 +283,14 @@ def verify_package(stage, product):
     if values != ['true']:
         raise SystemExit('%s 发行包的 BepInEx.cfg 未预设 HideManagerGameObject=true：%r'
                          % (product, values))
+
+    wanted_doorstop = 'true' if cfg['doorstop_ignore_disable'] else 'false'
+    doorstop_values = ini_values(
+        open(os.path.join(stage, 'doorstop_config.ini'), encoding='utf-8-sig').read(),
+        'General', 'ignore_disable_switch')
+    if doorstop_values != [wanted_doorstop]:
+        raise SystemExit('%s 发行包的 doorstop_config.ini ignore_disable_switch 应为 %s：%r'
+                         % (product, wanted_doorstop, doorstop_values))
 
     forbidden = []
     for dirpath, _dirnames, filenames in os.walk(stage):
@@ -341,6 +393,8 @@ def stage_files(product, version, stage):
     os.makedirs(os.path.join(plugin_dir, 'translations', 'zh-CN'), exist_ok=True)
 
     stage_bepinex(stage)
+    if cfg['doorstop_ignore_disable']:
+        configure_doorstop_ignore_disable(stage)
 
     names = [cfg['assembly'], 'build-info.json']
     if cfg['charset']:

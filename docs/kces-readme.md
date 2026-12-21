@@ -37,6 +37,14 @@ BepInEx/
 
 > 编辑器本来就带简体中文语言列（官方已填几百条），只是被游戏内的可选语言白名单挡住了，补丁把这个白名单放开。
 
+## 常见问题
+
+**从游戏内打开角色编辑器是日文，但单独启动是中文**
+
+游戏进程会把 Unity Doorstop 的 `DOORSTOP_DISABLE=TRUE` 传给子进程，使从游戏内启动的编辑器
+跳过 BepInEx 注入。发行包里的 `doorstop_config.ini` 已预置 `ignore_disable_switch = true`；
+如果该值被其它 BepInEx 安装或工具覆盖，请改回 `true` 并重启编辑器。
+
 ## 卸载
 
 删除 `BepInEx/plugins/Crc3d3KcesZh/` 即可卸载补丁，编辑器原文件从未被改动。
