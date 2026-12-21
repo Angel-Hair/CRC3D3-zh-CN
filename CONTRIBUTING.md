@@ -154,7 +154,8 @@ python tools\l10n.py sprites refs --baseline <旧版游戏目录>   # 哪些贴�
 升级后还要确认三件事：
 
 - 钩子点是否还在：`GameMain.Update`、`KagScript.GetText`、
-  `AdvSystem.TextAnimation.StartAnimation`、`TMP_Text.set_text`、`Image.OnEnable`。改名了就得改插件。
+  `AdvSystem.TextAnimation.StartAnimation`、`TMP_Text.set_text`、`Image.OnEnable`、
+  `CRC.UI.SNS.SNSUIManager.LineBreakText`。改名了就得改插件。
 - 贴图尺寸有没有变：`textures manifest` 重扫后跑 `textures check`，尺寸对不上的图会列出来，需要重新嵌。
 
 **角色编辑器**升级后：

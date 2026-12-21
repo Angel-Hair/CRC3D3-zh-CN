@@ -85,6 +85,7 @@ namespace Crc3d3.Zh.Plugin
             int patched = TmpTextHooks.Install(_harmony, Logger);
             Logger.LogInfo("TMP hooks installed: " + patched);
 
+            SnsHooks.Install(_harmony, Logger);
             DriverHooks.Install(_harmony, Logger);
             UtilityHooks.Install(_harmony, Logger);
 

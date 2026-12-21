@@ -16,7 +16,7 @@ Crc3d3ChineseFont.dll
 ├─ Core/        纯 .NET：译文目录、JSONL、归一化、sprite 名解析、dump、统计
 ├─ Fonts/       donor 字体、fallback、预热、刷新
 ├─ Sprites/     嵌字图加载、替代 Sprite 构造、缓存
-└─ Hooks/       六组补丁：TMP、字体资产、KAG 对白、打字机、Image 贴图、周期驱动
+└─ Hooks/       七组补丁：TMP、SNS 折行前、字体资产、KAG 对白、打字机、Image 贴图、周期驱动
 ```
 
 四个 Harmony 实例各管一摊，**互不影响**——这一点在排障时很关键：
@@ -90,6 +90,11 @@ Crc3d3ChineseFont.dll
 `set_text`、`SetText` 的各个重载、`SetCharArray`、组件启用事件，外加一次全量扫描——
 预置体里的静态文本在实例化时直接渲染序列化值，不会经过设置入口。
 
+**SNS 文本**：动态正文和评论在进 TMP 前会先经 `SNSUIManager.LineBreakText()` 按每 20 字
+插入一个换行，直接拿运行时字符串查表会对不上。插件在折行前先翻译，再由游戏按中文折行；
+通知和话题获取提示也在同一入口处理。`SNSPostItem.GetLineCount()` 用同样的 20 字口径
+摆放图片和操作栏，所以替换必须发生在折行之前。
+
 **界面贴图**：画在 PNG 里的文字既不在 `m_text` 也不走任何文本入口，只能换图。
 插件按 sprite 名把 `textures/*.png` 挂到 `Image` 上；新 Sprite 的 rect/pivot/PPU/border
 照抄原 Sprite，所以只换像素、不动布局（目标全是 `Image.type=Simple`、border=0）。
@@ -105,6 +110,7 @@ Crc3d3ChineseFont.dll
 | `KagScript.GetText` | 剧情对白主入口（全程序集只有两处调用：`ADVKagManager.TagHitRet` 与 1.3 起的 `YotogiKagManager.TagHitRet`，后者负责浪漫情境玩法，同一个钩子即可覆盖） |
 | `Utility.ReplaceCharaName` | **人名替换之前**。恋爱场景旁白与选项走别的入口，到 TMP 时 `[HF]` 已变成人名，与译文表的键对不上；在替换前拦住才能命中 |
 | `TextAnimation.StartAnimation` | 打字机兜底，避免开头闪一帧日文 |
+| `SNSUIManager.LineBreakText` | SNS 动态/评论/通知/话题提示：每 20 字插换行之前先查译文，翻译后仍由游戏折行，保证 `GetLineCount` 布局一致 |
 | TMP 各文本入口 | 界面文本 |
 | 组件启用 + 场景加载补扫 | 预置体静态文本 |
 | `Image.OnEnable` / `set_sprite` / `set_overrideSprite` / `OnDidApplyAnimationProperties` | 界面贴图 |
@@ -177,7 +183,7 @@ BepInEx 官方排障文档记录过这个现象：游戏切场景时会把 BepIn
 - `dump/untranslated.txt`：未命中的原文，追加写入
 - `dump/miss-sites.txt`：同上，另附**是哪个游戏方法**把这条文本交进来的，用于定位漏网的界面
 - `dump/replaced.txt`：可选，记录每次实际替换
-- `dump/stats.json`：译文条数、命中/丢弃/抑制计数、`depthSkips`，以及 0.3.5 起的扫描计数：
+- `dump/stats.json`：译文条数、命中/丢弃/抑制计数、`depthSkips`、`snsHits`，以及 0.3.5 起的扫描计数：
   `sweepPasses` / `sweepObjects` / `sweepVisits` / `sweepSkips` / `sweepHits` / `sweepMsMax` /
   `memoHits` / `hosts` / `frameMaxMs`（上一次写盘以来的最差帧）
 
@@ -224,6 +230,7 @@ BepInEx 官方排障文档记录过这个现象：游戏切场景时会把 BepIn
 | 中文显示方框 | donor 未注入 | 看 `font patch active` 与 `prewarm missing=0` |
 | 剧情日文、界面中文 | 对白钩子未装 | 看日志有无 `KAG hook installed`；确认游戏版本 |
 | 对白开头闪一帧日文 | 走了打字机兜底而非主路径 | 属兜底路径，主路径不会出现 |
+| SNS 动态/评论仍是日文，其他界面正常 | SNS 折行前钩子未装或方法改名 | 看日志有无 `SNS hook installed`；确认 `stats.json` 的 `snsHits` 是否增长 |
 | 部分界面贴图仍是日文 | 该图未嵌字，或 `textures/` 没装 | 看 `sprite patch active` 与 `textures/ui-textures-status.tsv` |
 | 贴图错位/拉伸 | 替换图尺寸与当前 sprite 不符 | 日志有 `sprite size mismatch`；按新清单重嵌，不能缩放 |
 | 打开整屏页顿一下 | 大图首次解码 | 属一次性开销；可调 `PreloadMaxPixels` |

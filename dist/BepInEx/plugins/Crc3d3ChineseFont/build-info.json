@@ -1,7 +1,7 @@
 {
   "product": "crc",
-  "version": "0.4.7",
-  "sourceSha256": "cb39ce4a0eda12533ce548fc17d76a0e7d788c42d5442fb42e39e1a143217907",
+  "version": "0.4.8",
+  "sourceSha256": "597102d55682f20b5c739a7645e205d4862fd36705ec93131bf15ceb7f91e6f5",
   "bepinex": {
     "version": "5.4.23.6",
     "sha256": "6c57a714a892efb4e9e1fef63d608a3391f30ec984031c465404e4ee381a0755"

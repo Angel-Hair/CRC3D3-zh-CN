@@ -50,6 +50,7 @@ internal static class Program
         TestCatalog();
         TestMemo();
         TestNameTemplateGeneral();
+        TestSnsText();
         TestTemplatePrefix();
         TestDumpSink();
         TestDiagnostics();
@@ -116,6 +117,55 @@ internal static class Program
 
         Check(tpl.TemplateHits > 0, "names: template hit counter");
         tpl.Clear();
+        Directory.Delete(dir, true);
+    }
+
+    /// <summary>
+    /// SNS 折行前匹配：正文精确命中，以及两类运行时拼接文案的模板填充。
+    /// 游戏会把正文按 20 字折行，所以带换行的运行期键不能走这里。
+    /// </summary>
+    private static void TestSnsText()
+    {
+        string dir = TempDir();
+        File.WriteAllLines(Path.Combine(dir, "90-sns.jsonl"), new[]
+        {
+            "{\"original\":\"ビーチでくつろぎ中の一枚。波の音聞いてると時間の感覚なくなる。\",\"text\":\"在海滩休息中的一张。听着海浪声就失去了时间感。\"}",
+            "{\"original\":\"{0}が投稿しました。\",\"text\":\"{0}发布了动态。\"}",
+            "{\"original\":\"「{0}」を入手しました\",\"text\":\"已获得话题「{0}」。\"}",
+            "{\"original\":\"甘いもの\",\"text\":\"甜食\"}",
+            "{\"original\":\"しゅじんこうくんが投稿しました。\",\"text\":\"主人公君发布了动态。\"}",
+        }, new UTF8Encoding(false));
+
+        var catalog = new TranslationCatalog();
+        Check(catalog.Load(dir, null) == null, "sns: load ok");
+
+        string t;
+        const string body = "ビーチでくつろぎ中の一枚。波の音聞いてると時間の感覚なくなる。";
+        Check(SnsText.TryTranslate(catalog, body, out t), "sns: body exact hit");
+        Eq("在海滩休息中的一张。听着海浪声就失去了时间感。", t, "sns: body value");
+
+        Check(SnsText.TryTranslate(catalog, "老公が投稿しました。", out t), "sns: post notification");
+        Eq("老公发布了动态。", t, "sns: post notification value");
+
+        Check(SnsText.TryTranslate(catalog, "しゅじんこうくんが投稿しました。", out t),
+            "sns: exact notification wins");
+        Eq("主人公君发布了动态。", t, "sns: exact notification value");
+
+        Check(SnsText.TryTranslate(catalog, "「甘いもの」を入手しました", out t), "sns: topic notification");
+        Eq("已获得话题「甜食」。", t, "sns: topic notification value");
+
+        Check(SnsText.TryTranslate(catalog, "「知らない話題」を入手しました", out t),
+            "sns: topic title fallback");
+        Eq("已获得话题「知らない話題」。", t, "sns: topic title kept");
+
+        const string wrapped = "ビーチでくつろぎ中の一枚。波の音聞いてる\nと時間の感覚なくなる。";
+        Check(!SnsText.TryTranslate(catalog, wrapped, out t), "sns: wrapped key must not match");
+        Eq(wrapped, t, "sns: wrapped key unchanged");
+
+        Check(!SnsText.TryTranslate(catalog, "知らない", out t), "sns: miss");
+        Eq("知らない", t, "sns: miss unchanged");
+
+        catalog.Clear();
         Directory.Delete(dir, true);
     }
 
@@ -359,6 +409,7 @@ internal static class Program
         var diagnostics = new Diagnostics();
         diagnostics.Lookups = 10;
         diagnostics.UiHits = 3;
+        diagnostics.SnsHits = 4;
         diagnostics.KagLines = 2;
         diagnostics.SpriteHits = 7;
         diagnostics.SpriteSweepMsMax = 1.5f;
@@ -369,6 +420,7 @@ internal static class Program
         string json = File.ReadAllText(path, Encoding.UTF8);
         Check(json.Contains("\"version\":\"2.0.0\""), "stats version");
         Check(json.Contains("\"kagHits\":\"2\""), "stats kag hits");
+        Check(json.Contains("\"snsHits\":\"4\""), "stats sns hits");
         Check(!json.Contains("\"replacements\""), "stats has no dead replacements key");
         Check(json.Contains("\"spriteHits\":\"7\""), "stats sprite hits");
         Check(json.Contains("\"spriteSweepMsMax\":\"1.5\""), "stats sprite sweep");
@@ -412,4 +464,3 @@ internal static class Program
         Check(!SpriteNames.TryResolve(null, "nw_ok", out file), "resolve null files");
     }
 }
-
